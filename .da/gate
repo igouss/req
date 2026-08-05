@@ -125,12 +125,31 @@ if command -v cargo-mutants >/dev/null 2>&1; then
   diff_file=$(mktemp)
   git diff "$base" > "$diff_file" 2>/dev/null || : > "$diff_file"
   if [ -s "$diff_file" ]; then
-    if cargo mutants --no-times --in-diff "$diff_file"; then
+    # cargo-mutants builds in a COPY of this tree, placed under TMPDIR. `hashid` is a path
+    # dependency one level ABOVE the workspace root (SPEC.md: "Use the hashid crate at
+    # ../hashid"), so a copy sitting in /tmp resolves `../hashid` to a directory that does
+    # not exist: the unmutated baseline fails to build, zero mutants run, and the strongest
+    # check in this gate reports a verdict it never measured.
+    #
+    # So give the copy a parent that mirrors this tree's surroundings — a scratch directory
+    # holding a link to every out-of-tree path dependency the manifests declare — and the
+    # copy resolves exactly what this tree resolves. Nothing is written outside the scratch
+    # directory, and it is removed below.
+    scratch_root=$(mktemp -d)
+    grep -hoE 'path *= *"\.\./[^"]*"' Cargo.toml ./*/Cargo.toml 2>/dev/null \
+      | sed -E 's/.*"(.*)"$/\1/' | sort -u \
+      | while IFS= read -r dep; do
+          [ -d "$dep" ] && ln -sfn "$(cd "$dep" && pwd)" "$scratch_root/$(basename "$dep")"
+        done
+    if TMPDIR="$scratch_root" cargo mutants --no-times --in-diff "$diff_file"; then
       note "OK: cargo-mutants"
     else
-      echo "  FAIL: cargo-mutants found surviving mutants" >&2
+      # Both failures are real failures, but they are not the same failure: a surviving
+      # mutant is a weak test, a baseline that will not build is a check that did not run.
+      echo "  FAIL: cargo-mutants — a surviving mutant, or a tree that did not build (see above)" >&2
       fail=1
     fi
+    rm -rf "$scratch_root"
   else
     note "SKIP: empty diff against $base — nothing to mutate"
   fi

@@ -42,13 +42,23 @@ thiserror = "2"
 req-core = { path = "req-core" }
 chrono = { workspace = true, features = ["clock"] }
 
+# Glob matching for the invocation's optional pattern. Shell only: which files an invocation
+# looks at is a boundary decision, and `req-core` must never learn that paths exist.
+glob = "0.3"
+
+# The unified diff `check` prints when the committed projection has drifted. Drift is decided
+# in the domain (byte inequality); rendering the difference is presentation, so this stays out
+# of `req-core`.
+similar = "2"
+
 # NOTE: no TOON crate. Spike A2 measured both candidates against fixtures/requirements.toon:
 # `serde_toon_format` drops the quotes on `reason` (minimal quoting, where the SPEC demands
 # positional), and `toon` sorts keys alphabetically, which moves `format: 1` off the first
 # line and reorders fields within a row. A ~25-line emitter reproduces the fixture exactly.
 #
-# The shell's error strategy and the `--format json` report are stage 01's call, so `anyhow`
-# and `serde_json` are deliberately NOT pre-committed here.
+# NOTE: no serde. The `--format json` verdict is three fixed fields in a fixed order written
+# by `src/json.rs`; a derive macro would buy nothing and would put a serialisation vocabulary
+# in reach of the domain.
 
 [dev-dependencies]
 # Executable specs: cucumber parses `features/*.feature` and runs the step definitions in
@@ -57,6 +67,10 @@ chrono = { workspace = true, features = ["clock"] }
 # Explicit versions because this workspace does not inherit from a parent.
 cucumber = "0.21"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+# The step definitions assert that a minted heading carries an *id*, not that it carries
+# some backticked text. Only `hashid` can decide that, and reimplementing the grammar in a
+# test would let the test agree with a wrong implementation.
+hashid = { workspace = true }
 
 [lints]
 workspace = true
