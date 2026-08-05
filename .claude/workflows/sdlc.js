@@ -22,9 +22,9 @@
 export const meta = {
   name: 'sdlc',
   description: 'Directory-algorithm SDLC run — design and verification on fable, tests/implement/commit on opus',
-  whenToUse:
-    'Advancing a frozen spec into a verified, committed Rust change through the rust-factory stages. ' +
-    'Pass args: {spec, worktree, runDir, baseCommit, maxRepairRounds, attempts, adversarialAgents}.',
+  // One literal, no concatenation: the loader parses `meta` statically and rejects any
+  // expression node, so a `+` here fails the whole script with "meta must be a pure literal".
+  whenToUse: 'Advancing a frozen spec into a verified, committed Rust change through the rust-factory stages. Pass args: {spec, worktree, runDir, baseCommit, maxRepairRounds, attempts, adversarialAgents}.',
   phases: [
     { title: 'Design', detail: 'ECB design + R1..Rn requirement ledger from the spec', model: 'fable' },
     { title: 'Design review', detail: 'adversarial read of the ledger against the spec', model: 'fable' },
@@ -218,7 +218,7 @@ const ATOMIZE_SCHEMA = {
         additionalProperties: false,
         required: ['id', 'file', 'given', 'when', 'then'],
         properties: {
-          id: { type: 'string' },
+          id: { type: 'string', description: "the test plan's scenario id for this case, reused verbatim" },
           file: { type: 'string' },
           given: { type: 'string' },
           when: { type: 'string' },
@@ -512,13 +512,35 @@ while (true) {
       `Read ${OUT('02-tests')}/test-plan.md and the tests in the worktree. Enumerate — you do not author. ` +
       `Do not invent a scenario that is not there. Do not merge distinct zero/one/many cases; each is its ` +
       `own entry. A property test is one scenario: its Given is the input domain, its When is "any ` +
-      `generated input", its Then is the invariant.`,
+      `generated input", its Then is the invariant.\n\n` +
+      `Reuse the test plan's scenario id verbatim for every entry. The pipeline checks your set against ` +
+      `the plan, so an invented id reads as a dropped scenario and blocks the run.`,
     { label: 'atomize', phase: 'Adversarial review', model: JUDGE, schema: ATOMIZE_SCHEMA },
   )
   if (!atomized) return died('atomize')
 
+  // The atomizer enumerates; it never authors. So its set must cover every scenario the test plan
+  // declared. Two failures hide here, and both let the run commit on a review that examined less
+  // than it claims:
+  //   zero scenarios      -> no reviewer runs, `violated` is empty, and empty reads as clean;
+  //   fewer than the plan -> the missing ones are never ruled on, under a log line saying otherwise.
+  // Refuse both. A false red here costs one run; a false green ships unreviewed code.
+  const plannedIds = tests.scenarios.map((s) => s.id)
+  const atomizedIds = new Set(atomized.scenarios.map((s) => s.id))
+  const unatomized = plannedIds.filter((id) => !atomizedIds.has(id))
+  if (!atomized.scenarios.length || unatomized.length) {
+    log(`atomizer covered ${atomized.scenarios.length} of ${plannedIds.length} planned scenario(s) — blocking`)
+    return {
+      status: 'blocked',
+      stage: 'atomize',
+      gate,
+      reason: 'the atomizer did not enumerate every scenario in the test plan; a review of a subset is not a pass',
+      unreviewed: unatomized,
+    }
+  }
+
   const batches = chunk(atomized.scenarios, ADVERSARIAL_AGENTS)
-  log(`adversarial: ${atomized.scenarios.length} scenarios across ${batches.length} reviewer(s) — none dropped`)
+  log(`adversarial: ${atomized.scenarios.length} scenarios across ${batches.length} reviewer(s), covering all ${plannedIds.length} planned`)
 
   const batchResults = await parallel(
     batches.map((batch, i) => () =>
@@ -536,7 +558,22 @@ while (true) {
       ),
     ),
   )
+  // The same false green, one level down: a reviewer that dies takes its whole batch with it,
+  // filter(Boolean) drops those scenarios, and a scenario with no verdict cannot be violated.
+  // Every atomized scenario must carry a ruling before this review can pass.
   const verdicts = batchResults.filter(Boolean).flatMap((r) => r.verdicts)
+  const ruled = new Set(verdicts.map((v) => v.id))
+  const unruled = atomized.scenarios.filter((s) => !ruled.has(s.id)).map((s) => s.id)
+  if (unruled.length) {
+    log(`${unruled.length} of ${atomized.scenarios.length} scenario(s) came back without a verdict — blocking`)
+    return {
+      status: 'blocked',
+      stage: 'adversarial-review',
+      gate,
+      reason: 'a reviewer returned no verdict for these scenarios; an unreviewed scenario is not a passed one',
+      unreviewed: unruled,
+    }
+  }
   const violated = verdicts.filter((v) => v.violated)
 
   const holistic = await agent(
