@@ -506,15 +506,28 @@ while (true) {
   // The adversarial review never runs before the mechanical gate is green.
   phase('Adversarial review')
 
+  // Hand the atomizer the plan's scenario list rather than asking it to re-derive one by reading
+  // test-plan.md. Re-derivation gave a set whose ids were tidier restatements of the plan's, which
+  // is indistinguishable from a drop and turned a 16-scenario gap into a 75-scenario accusation.
+  // The atomizer's job is to attach Given/When/Then to a known set, not to decide what the set is.
+  const plannedTable = tests.scenarios
+    .map((s) => `  ${s.id}  [${s.kind}]  ${s.file}`)
+    .join('\n')
+
   const atomized = await agent(
     `${preamble}\nDecompose the test plan for adversarial review, exactly as ` +
       `${RUN_DIR}/stages/04-verify/atomizer.md says.\n\n` +
-      `Read ${OUT('02-tests')}/test-plan.md and the tests in the worktree. Enumerate — you do not author. ` +
-      `Do not invent a scenario that is not there. Do not merge distinct zero/one/many cases; each is its ` +
+      `Stage 02 recorded these ${tests.scenarios.length} scenarios. Return one entry for EVERY row, ` +
+      `with the id copied verbatim — every kind, not only the Gherkin ones. A unit or doctest row is ` +
+      `where a vacuous assertion hides best and where no Gherkin scenario reaches; omitting it hands ` +
+      `the reviewer the easy half and calls the result a pass.\n\n${plannedTable}\n\n` +
+      `Read those tests in the worktree and give each entry its real Given / When / Then. You enumerate — ` +
+      `you do not author and you do not select. Do not merge distinct zero/one/many cases; each is its ` +
       `own entry. A property test is one scenario: its Given is the input domain, its When is "any ` +
-      `generated input", its Then is the invariant.\n\n` +
-      `Reuse the test plan's scenario id verbatim for every entry. The pipeline checks your set against ` +
-      `the plan, so an invented id reads as a dropped scenario and blocks the run.`,
+      `generated input", its Then is the invariant. A doctest pair is one scenario: its Then is the ` +
+      `compile failure.\n\n` +
+      `Add an extra entry only for a real scenario present in the worktree that the list above missed; ` +
+      `give it a new id in the same style. Never drop a row, and never rename one.`,
     { label: 'atomize', phase: 'Adversarial review', model: JUDGE, schema: ATOMIZE_SCHEMA },
   )
   if (!atomized) return died('atomize')
@@ -524,17 +537,22 @@ while (true) {
   // than it claims:
   //   zero scenarios      -> no reviewer runs, `violated` is empty, and empty reads as clean;
   //   fewer than the plan -> the missing ones are never ruled on, under a log line saying otherwise.
-  // Refuse both. A false red here costs one run; a false green ships unreviewed code.
+  // Measured on the first run of this pipeline: the atomizer returned 63 of 79 and dropped every
+  // `unit` row — including the doctest pair proving the SPEC's load-bearing type-level rule, and
+  // the whole of tests/standards.rs. The mechanical gate was green throughout.
+  // A false red here costs one run; a false green ships unreviewed code.
   const plannedIds = tests.scenarios.map((s) => s.id)
   const atomizedIds = new Set(atomized.scenarios.map((s) => s.id))
   const unatomized = plannedIds.filter((id) => !atomizedIds.has(id))
   if (!atomized.scenarios.length || unatomized.length) {
-    log(`atomizer covered ${atomized.scenarios.length} of ${plannedIds.length} planned scenario(s) — blocking`)
+    log(`atomizer covered ${plannedIds.length - unatomized.length} of ${plannedIds.length} planned scenario(s) — blocking`)
     return {
       status: 'blocked',
       stage: 'atomize',
       gate,
-      reason: 'the atomizer did not enumerate every scenario in the test plan; a review of a subset is not a pass',
+      reason:
+        `the atomizer returned ${atomized.scenarios.length} entries but left ${unatomized.length} of ` +
+        `${plannedIds.length} planned scenario(s) unenumerated; a review of a subset is not a pass`,
       unreviewed: unatomized,
     }
   }

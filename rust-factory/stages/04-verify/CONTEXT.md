@@ -30,7 +30,7 @@ The gate. The deterministic edge: the change ships only if this goes green.
 | Artifact | Location | Format |
 |----------|----------|--------|
 | the gate report | `output/gate-report.md` | the gate's verbatim stdout+stderr and its exit code |
-| the adversarial review | `output/adversarial-review.md` | one verdict per Gherkin scenario (violated/not, defect class, evidence) plus one holistic pass — ADR-0027 item 3, ADR-0028 |
+| the adversarial review | `output/adversarial-review.md` | one verdict per **planned** scenario — Gherkin, property, unit and doctest alike (violated/not, defect class, evidence) — plus one holistic pass — ADR-0027 item 3, ADR-0028 |
 
 The adversarial review is produced only by the automated engine (the commit dispatch through
 `engine/workflows/da-post-gate.js`) — it is not part of a hand-driven, single-agent run, and it
@@ -46,4 +46,4 @@ operator. No generated stage plan can skip it.
 | green | the gate exited 0 (`GATE GREEN`) |
 | no-skip | no gate step reported SKIP where the tool should have run (a skipped gate is not a pass) |
 | honest | the report shows the real command output, not a paraphrase |
-| adversarial (automated engines only) | every Gherkin scenario checked independently reports `violated: false`, and the holistic pass reports `fully` |
+| adversarial (automated engines only) | every scenario the test plan declared is checked independently and reports `violated: false`, and the holistic pass reports `fully`. A scenario the atomizer omitted is unreviewed, not passed — the review covers the whole plan or it does not pass. |
