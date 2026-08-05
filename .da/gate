@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# req's own quality bar. The directory algorithm's gate dispatcher prefers this file over
+# its generic `default-gate.sh`, because the bar is project knowledge (ADR-0007).
+#
+# Run with the worktree as the current directory:
+#   (cd <worktree> && .da/gate)
+#
+# Prints NO verdict line. The dispatcher renders the canonical GATE GREEN / GATE RED so
+# every gate in the pipeline reads the same. Exits 0 when every step passed, 1 otherwise.
+#
+# Two deliberate differences from the generic default gate:
+#
+#   1. A MISSING TOOL IS A FAILURE, NOT A SKIP. The generic gate downgrades an absent
+#      hex-lint or effect-audit to a loud SKIP and still exits 0. That is a false green:
+#      the check silently stops running the day the tool leaves PATH. All four tools are
+#      installed on this machine, so there is no reason to tolerate their absence here.
+#
+#   2. THE MUTATION BASE IS EXPLICIT. The generic gate reads ../run.json and falls back to
+#      HEAD~ when it is absent — which silently mutates the wrong diff. Here the base comes
+#      from $DA_BASE and defaults to HEAD, which is correct for this pipeline: the implement
+#      stage stages its work with `git add -A` and does not commit until stage 05.
+set -uo pipefail
+
+fail=0
+base="${DA_BASE:-HEAD}"
+
+step() { # step <label> <cmd...>
+  echo "=== $1 ==="
+  if "${@:2}"; then echo "  OK: $1"; else echo "  FAIL: $1" >&2; fail=1; fi
+  echo
+}
+
+note() { echo "  $*"; }
+
+# ---------------------------------------------------------------------------
+# Step 0 — the tools this gate depends on must exist. Fail closed.
+# ---------------------------------------------------------------------------
+echo "=== required tools ==="
+for tool in cargo hex-lint effect-audit cargo-mutants; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    note "OK: $tool"
+  else
+    echo "  FAIL: $tool is not on PATH — this gate does not downgrade a missing check to a skip" >&2
+    fail=1
+  fi
+done
+echo
+
+# ---------------------------------------------------------------------------
+# The generic chain.
+# ---------------------------------------------------------------------------
+step "tests"  cargo test --workspace --quiet
+step "clippy" cargo clippy --workspace --all-targets --quiet -- -D warnings
+step "hex-lint (crate-role edges)" hex-lint
+step "effect-audit (functional-core purity)" effect-audit --strict --require-domain
+
+# ---------------------------------------------------------------------------
+# req-specific: the fixture is normative. SPEC.md pins the projection to
+# fixtures/requirements.toon byte-for-byte, so the gate checks the bytes directly rather
+# than trusting a test that could be weakened.
+# ---------------------------------------------------------------------------
+echo "=== fixture is normative ==="
+if [ ! -x target/debug/req ] && ! cargo build --quiet 2>/dev/null; then
+  echo "  FAIL: cannot build the req binary" >&2
+  fail=1
+elif [ ! -x target/debug/req ]; then
+  echo "  FAIL: target/debug/req absent after a successful build" >&2
+  fail=1
+else
+  projection=$(mktemp)
+  if ./target/debug/req generate 'fixtures/*.req.md' --out "$projection" >/dev/null 2>&1 \
+     && cmp -s "$projection" fixtures/requirements.toon; then
+    note "OK: generate reproduces fixtures/requirements.toon byte-for-byte"
+  else
+    echo "  FAIL: generate does not reproduce fixtures/requirements.toon" >&2
+    diff -u fixtures/requirements.toon "$projection" 2>&1 | head -40 >&2
+    fail=1
+  fi
+
+  # Byte-stability: two consecutive runs must be identical.
+  second=$(mktemp)
+  if ./target/debug/req generate 'fixtures/*.req.md' --out "$second" >/dev/null 2>&1 \
+     && cmp -s "$projection" "$second"; then
+    note "OK: two consecutive generate runs are byte-identical"
+  else
+    echo "  FAIL: generate is not byte-stable across runs" >&2
+    fail=1
+  fi
+  rm -f "$projection" "$second"
+fi
+echo
+
+# ---------------------------------------------------------------------------
+# req-specific: every acceptance id in SPEC.md must be cited by a scenario tag.
+#
+# SPEC.md: "Tag every scenario with the acceptance id it covers. That tag is the citation
+# ../binding-contract reads. Writing this spec without them would reproduce the defect the
+# tool exists to remove." An untagged criterion is the exact false green this crate exists
+# to remove, so it is a gate failure here and not an advisory note.
+# ---------------------------------------------------------------------------
+echo "=== acceptance ids are cited by a scenario tag ==="
+declared=$(grep -oE 'req\.acc\.[a-z0-9_]+\.[a-z0-9_]+' SPEC.md | sort -u)
+cited=$(grep -rhoE '@req\.acc\.[a-z0-9_]+\.[a-z0-9_]+' features/ 2>/dev/null | tr -d '@' | sort -u)
+if [ -z "$declared" ]; then
+  echo "  FAIL: no acceptance ids found in SPEC.md — the extraction pattern is wrong" >&2
+  fail=1
+else
+  uncited=$(comm -23 <(echo "$declared") <(echo "${cited:-}"))
+  if [ -z "$uncited" ]; then
+    note "OK: all $(echo "$declared" | wc -l) acceptance ids are cited"
+  else
+    echo "  FAIL: acceptance ids declared in SPEC.md with no @tag in features/:" >&2
+    echo "$uncited" | sed 's/^/    /' >&2
+    fail=1
+  fi
+fi
+echo
+
+# ---------------------------------------------------------------------------
+# Mutation testing attacks the one class the adversarial review can only guess at: a test
+# that passes while asserting nothing. Diff-scoped against an explicit base.
+# ---------------------------------------------------------------------------
+echo "=== cargo-mutants (diff-scoped against $base) ==="
+if command -v cargo-mutants >/dev/null 2>&1; then
+  diff_file=$(mktemp)
+  git diff "$base" > "$diff_file" 2>/dev/null || : > "$diff_file"
+  if [ -s "$diff_file" ]; then
+    if cargo mutants --no-times --in-diff "$diff_file"; then
+      note "OK: cargo-mutants"
+    else
+      echo "  FAIL: cargo-mutants found surviving mutants" >&2
+      fail=1
+    fi
+  else
+    note "SKIP: empty diff against $base — nothing to mutate"
+  fi
+  rm -f "$diff_file"
+fi
+echo
+
+exit "$fail"

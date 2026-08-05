@@ -1,0 +1,28 @@
+[package]
+name = "req-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "The functional core of req: parsing, mint arithmetic, ordering, and TOON emission as pure functions over values."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/igouss/req"
+publish = false
+
+# The functional core. No clock, no disk, no network, no global state — `effect-audit
+# --strict --require-domain` audits this crate specifically, and it is the reason the
+# workspace is split in two rather than shipping as one binary crate.
+[package.metadata.hex-arch]
+role = "domain"
+
+[dependencies]
+hashid = { workspace = true }
+pulldown-cmark = { workspace = true }
+# The type only. `Utc::now()` belongs to the shell, so the "clock" feature is not enabled here.
+chrono = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = "1.10"
+
+[lints]
+workspace = true

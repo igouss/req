@@ -1,0 +1,71 @@
+[package]
+name = "req"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Mints stable addresses for requirements and acceptance criteria, and projects them into a machine-readable file."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/igouss/req"
+keywords = ["requirements", "traceability", "acceptance-criteria", "toon"]
+categories = ["development-tools"]
+readme = "README.md"
+
+# The imperative shell: argv, file reads, in-place edits, writes, exit codes. The one crate
+# allowed to name every other role, which is why the wiring lives here and nowhere else.
+[package.metadata.hex-arch]
+role = "composition-root"
+
+[workspace]
+members = ["req-core"]
+# Plain `cargo test` / `cargo clippy` at the root must gate BOTH crates. Without this cargo
+# defaults to the root package alone and req-core's unit tests would silently not run —
+# a false green of exactly the kind this tool exists to remove.
+default-members = [".", "req-core"]
+
+[workspace.dependencies]
+# The id crate. A path dependency because both live in this tree; an id is not recomputable
+# from its text, so this is the one component that must not be reimplemented.
+hashid = { version = "0.1.0", path = "../hashid" }
+
+# Markdown parsing. Spike A1 confirmed `into_offset_iter` yields byte ranges precise enough
+# to splice an id into a heading or a list item without re-serialising the document, which
+# is what "an existing id stays byte-identical" requires.
+pulldown-cmark = { version = "0.13", default-features = false }
+
+# `IdRequest` is seeded with a `DateTime<Utc>`. The domain names the TYPE; only the shell is
+# allowed to call `Utc::now()`, which is why the "clock" feature is not enabled for req-core.
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+
+thiserror = "2"
+
+[dependencies]
+req-core = { path = "req-core" }
+chrono = { workspace = true, features = ["clock"] }
+
+# NOTE: no TOON crate. Spike A2 measured both candidates against fixtures/requirements.toon:
+# `serde_toon_format` drops the quotes on `reason` (minimal quoting, where the SPEC demands
+# positional), and `toon` sorts keys alphabetically, which moves `format: 1` off the first
+# line and reorders fields within a row. A ~25-line emitter reproduces the fixture exactly.
+#
+# The shell's error strategy and the `--format json` report are stage 01's call, so `anyhow`
+# and `serde_json` are deliberately NOT pre-committed here.
+
+[dev-dependencies]
+# Executable specs: cucumber parses `features/*.feature` and runs the step definitions in
+# `tests/cucumber.rs`, driven from one ordinary `#[tokio::test]` (no `harness = false`) so
+# `cargo nextest` can list and run it natively.
+# Explicit versions because this workspace does not inherit from a parent.
+cucumber = "0.21"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
