@@ -46,7 +46,9 @@ static SCRATCH_COUNTER: AtomicUsize = AtomicUsize::new(0);
 /// The state one scenario runs against.
 #[derive(Debug, World)]
 struct ReqWorld {
-    /// The scratch project root. Every asserted path is relative to this.
+    /// The scratch project root. Every asserted path is relative to this. It is emptied when
+    /// the scenario starts: the pid in its name repeats across runs inside a pid namespace,
+    /// and a registry left by an earlier run would leak into this one.
     root: PathBuf,
     /// The directory `req` is invoked from. The default glob is relative to it.
     cwd: PathBuf,
@@ -69,6 +71,7 @@ impl Default for ReqWorld {
             .join("target")
             .join("scratch")
             .join(format!("{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("a scratch directory");
         Self {
             cwd: root.clone(),
