@@ -9,7 +9,9 @@
 //! Ledger: R1, R2, R19, R20, R21, R34, R38, R40, R41, R42.
 
 use chrono::{DateTime, Utc};
-use hashid::{Id, IdConfig, IdGenerator, IdRequest, InMemoryIds};
+use std::collections::BTreeSet;
+
+use hashid::{Id, IdConfig, Minter, Request, StoreError};
 
 use crate::document::{
     assign_id, CriterionSlot, Document, MintedRequirement, RequirementSlot, UnmintedRequirement,
@@ -150,13 +152,16 @@ fn mint_criteria(requirement: &MintedRequirement, into: &mut DocumentMint) {
 /// Issue an id for `requirement`, and record it as live before anything else is minted.
 fn mint_requirement(
     requirement: &UnmintedRequirement,
-    generator: &IdGenerator,
+    minter: &Minter,
     seed: MintSeed,
-    live: &mut InMemoryIds,
+    live: &mut BTreeSet<Id>,
 ) -> Result<Id, ReqError> {
-    let request: IdRequest<'_> =
-        IdRequest::new(requirement.title(), seed.instant(), live.len());
-    let id: Id = generator.mint(&request, live)?;
+    let request: Request<'_> = Request::new(requirement.title())
+        .at(seed.instant())?
+        .with_population(live.len());
+    let id: Id = minter.mint(&request, |candidate: &Id| -> Result<bool, StoreError> {
+        Ok(live.contains(candidate))
+    })?;
     live.insert(id.clone());
     Ok(id)
 }
@@ -165,15 +170,15 @@ fn mint_requirement(
 fn mint_document(
     document: &Document,
     seed: MintSeed,
-    live: &mut InMemoryIds,
+    live: &mut BTreeSet<Id>,
 ) -> Result<DocumentMint, ReqError> {
-    let generator: IdGenerator = IdGenerator::new(IdConfig::new(document.prefix().clone()));
+    let issuer: Minter = Minter::with_config(IdConfig::new(document.prefix().clone()));
     let mut mint: DocumentMint = DocumentMint::default();
     for slot in document.requirements() {
         match *slot {
             RequirementSlot::Minted(ref minted) => mint_criteria(minted, &mut mint),
             RequirementSlot::Unminted(ref unminted) => {
-                let id: Id = mint_requirement(unminted, &generator, seed, live)?;
+                let id: Id = mint_requirement(unminted, &issuer, seed, live)?;
                 mint.edits.push(Edit::address(unminted.at(), &id.to_string()));
                 mint.minted.push(id.clone());
                 let addressed: MintedRequirement = assign_id(unminted.clone(), id);
@@ -197,7 +202,7 @@ pub fn plan_mint(sources: &SourceSet, seed: MintSeed) -> Result<MintPlan, ReqErr
         .iter()
         .map(parse::document)
         .collect::<Result<Vec<Document>, ReqError>>()?;
-    let mut live: InMemoryIds = registry::build(&documents)?;
+    let mut live: BTreeSet<Id> = registry::build(&documents)?;
 
     let mut plan: MintPlan = MintPlan::default();
     for document in documents.iter().filter(|document: &&Document| document.is_matched()) {
@@ -347,7 +352,7 @@ mod tests {
             .map(ToString::to_string)
             .unwrap_or_default();
         assert_ne!(reissued, issued);
-        assert!(!reissued.is_empty());
+        assert_ne!(reissued, "");
     }
 
     /// R20 — an unmatched document is never edited, however much it has to mint.

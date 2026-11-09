@@ -5,7 +5,7 @@
 //! crate, one level up.
 //!
 //! Nothing here may reach for a clock, disk, network, or global state. `chrono` is present
-//! for the `DateTime<Utc>` **type** that seeds a `hashid::IdRequest`; the instant itself is
+//! for the `DateTime<Utc>` **type** that seeds a `hashid::Request`; the instant itself is
 //! supplied by the caller, never read here.
 //!
 //! # The driving port

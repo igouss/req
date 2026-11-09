@@ -6,9 +6,9 @@
 //!
 //! Ledger: R20, R22, R40, R50.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use hashid::{Id, InMemoryIds};
+use hashid::Id;
 
 use crate::document::{CriterionSlot, Document, RequirementSlot};
 use crate::error::ReqError;
@@ -39,7 +39,7 @@ fn ids_of(document: &Document) -> Vec<Id> {
 /// # Errors
 ///
 /// [`ReqError::DuplicateId`] naming the id and both documents that declare it.
-pub(crate) fn build(documents: &[Document]) -> Result<InMemoryIds, ReqError> {
+pub(crate) fn build(documents: &[Document]) -> Result<BTreeSet<Id>, ReqError> {
     let mut seen: BTreeMap<Id, String> = BTreeMap::new();
     for document in documents {
         for id in ids_of(document) {
@@ -84,12 +84,12 @@ mod tests {
     #[test]
     fn the_registry_holds_every_id_that_is_already_live() {
         // zero: no document at all.
-        assert_eq!(build(&[]).map(|ids: hashid::InMemoryIds| ids.len()).ok(), Some(0));
+        assert_eq!(build(&[]).map(|ids: std::collections::BTreeSet<hashid::Id>| ids.len()).ok(), Some(0));
         // one: one requirement, no criteria.
         let one: Document = at("a.req.md", &under_prefix("## `req-x-8cda` A requirement\n"));
         assert_eq!(
             build(std::slice::from_ref(&one))
-                .map(|ids: hashid::InMemoryIds| ids.len())
+                .map(|ids: std::collections::BTreeSet<hashid::Id>| ids.len())
                 .ok(),
             Some(1)
         );
@@ -101,7 +101,7 @@ mod tests {
             ),
         );
         assert_eq!(
-            build(&[one, two]).map(|ids: hashid::InMemoryIds| ids.len()).ok(),
+            build(&[one, two]).map(|ids: std::collections::BTreeSet<hashid::Id>| ids.len()).ok(),
             Some(4)
         );
     }
