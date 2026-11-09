@@ -132,14 +132,16 @@ if command -v cargo-mutants >/dev/null 2>&1; then
     # check in this gate reports a verdict it never measured.
     #
     # So give the copy a parent that mirrors this tree's surroundings — a scratch directory
-    # holding a link to every out-of-tree path dependency the manifests declare — and the
-    # copy resolves exactly what this tree resolves. Nothing is written outside the scratch
-    # directory, and it is removed below.
+    # holding a link to the top directory of every out-of-tree path dependency the manifests
+    # declare (`../hashid` for `../hashid/crates/hashid`, so the path below it still
+    # resolves) — and the copy resolves exactly what this tree resolves. Nothing is written
+    # outside the scratch directory, and it is removed below.
     scratch_root=$(mktemp -d)
     grep -hoE 'path *= *"\.\./[^"]*"' Cargo.toml ./*/Cargo.toml 2>/dev/null \
       | sed -E 's/.*"(.*)"$/\1/' | sort -u \
       | while IFS= read -r dep; do
-          [ -d "$dep" ] && ln -sfn "$(cd "$dep" && pwd)" "$scratch_root/$(basename "$dep")"
+          top=$(printf '%s\n' "$dep" | cut -d/ -f2)
+          [ -d "../$top" ] && ln -sfn "$(cd "../$top" && pwd)" "$scratch_root/$top"
         done
     if TMPDIR="$scratch_root" cargo mutants --no-times --in-diff "$diff_file"; then
       note "OK: cargo-mutants"
