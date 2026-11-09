@@ -33,6 +33,7 @@ struct MintOnceIsUnrepresentable;
 
 mod attributes;
 mod check;
+mod declared;
 mod document;
 mod error;
 mod frontmatter;
@@ -42,7 +43,6 @@ mod numbering;
 mod outline;
 mod parse;
 mod projection;
-mod registry;
 mod source;
 mod splice;
 mod toon;

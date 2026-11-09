@@ -1,12 +1,12 @@
-//! Every id that is already live, and the refusal when two constructs claim the same one.
+//! Every id the documents declare, and the refusal when two constructs claim the same one.
 //!
-//! Uniqueness is decided against the whole set the registry is built from. A mint builds it
-//! from every document in the default set, matched or not: an id living in a document the
-//! glob did not select is still live, and issuing it again would dangle every citation of it.
+//! Uniqueness is decided against the whole set this is built from. A mint builds it from every
+//! document in the default set, matched or not: an id living in a document the glob did not
+//! select is still live, and issuing it again would dangle every citation of it.
 //!
 //! Ledger: R20, R22, R40, R50.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use hashid::Id;
 
@@ -34,12 +34,13 @@ fn ids_of(document: &Document) -> Vec<Id> {
         .collect()
 }
 
-/// Build the set of live ids across `documents`, refusing any id two of them claim.
+/// Every id `documents` declare, each with the document that declares it, refusing any id two
+/// constructs claim.
 ///
 /// # Errors
 ///
 /// [`ReqError::DuplicateId`] naming the id and both documents that declare it.
-pub(crate) fn build(documents: &[Document]) -> Result<BTreeSet<Id>, ReqError> {
+pub(crate) fn build(documents: &[Document]) -> Result<BTreeMap<Id, String>, ReqError> {
     let mut seen: BTreeMap<Id, String> = BTreeMap::new();
     for document in documents {
         for id in ids_of(document) {
@@ -53,7 +54,7 @@ pub(crate) fn build(documents: &[Document]) -> Result<BTreeSet<Id>, ReqError> {
             seen.insert(id, document.path().to_owned());
         }
     }
-    Ok(seen.into_keys().collect())
+    Ok(seen)
 }
 
 #[cfg(test)]
@@ -79,17 +80,17 @@ mod tests {
         format!("---\nprefix: req-x\n---\n\n{body}")
     }
 
-    /// R20 — the registry holds every id the documents declare, requirements and criteria
+    /// R20 — the declared set holds every id the documents declare, requirements and criteria
     /// alike.
     #[test]
-    fn the_registry_holds_every_id_that_is_already_live() {
+    fn every_declared_id_is_held_with_its_document() {
         // zero: no document at all.
-        assert_eq!(build(&[]).map(|ids: std::collections::BTreeSet<hashid::Id>| ids.len()).ok(), Some(0));
+        assert_eq!(build(&[]).map(|ids: std::collections::BTreeMap<hashid::Id, String>| ids.len()).ok(), Some(0));
         // one: one requirement, no criteria.
         let one: Document = at("a.req.md", &under_prefix("## `req-x-8cda` A requirement\n"));
         assert_eq!(
             build(std::slice::from_ref(&one))
-                .map(|ids: std::collections::BTreeSet<hashid::Id>| ids.len())
+                .map(|ids: std::collections::BTreeMap<hashid::Id, String>| ids.len())
                 .ok(),
             Some(1)
         );
@@ -101,7 +102,7 @@ mod tests {
             ),
         );
         assert_eq!(
-            build(&[one, two]).map(|ids: std::collections::BTreeSet<hashid::Id>| ids.len()).ok(),
+            build(&[one, two]).map(|ids: std::collections::BTreeMap<hashid::Id, String>| ids.len()).ok(),
             Some(4)
         );
     }

@@ -19,7 +19,7 @@ use crate::document::{
 use crate::error::ReqError;
 use crate::numbering::next_children;
 use crate::parse;
-use crate::registry;
+use crate::declared;
 use crate::source::SourceSet;
 use crate::splice::{self, Edit};
 
@@ -202,7 +202,7 @@ pub fn plan_mint(sources: &SourceSet, seed: MintSeed) -> Result<MintPlan, ReqErr
         .iter()
         .map(parse::document)
         .collect::<Result<Vec<Document>, ReqError>>()?;
-    let mut live: BTreeSet<Id> = registry::build(&documents)?;
+    let mut live: BTreeSet<Id> = declared::build(&documents)?.into_keys().collect();
 
     let mut plan: MintPlan = MintPlan::default();
     for document in documents.iter().filter(|document: &&Document| document.is_matched()) {

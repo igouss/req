@@ -10,7 +10,7 @@ use crate::document::Document;
 use crate::error::ReqError;
 use crate::parse;
 use crate::projection::{self, Projection};
-use crate::registry;
+use crate::declared;
 use crate::source::SourceSet;
 use crate::toon;
 
@@ -25,7 +25,7 @@ pub(crate) fn matched_documents(sources: &SourceSet) -> Result<Vec<Document>, Re
         .matched()
         .map(parse::document)
         .collect::<Result<Vec<Document>, ReqError>>()?;
-    registry::build(&documents)?;
+    declared::build(&documents)?;
     Ok(documents)
 }
 
