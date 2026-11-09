@@ -78,6 +78,7 @@ Feature: the document — what counts as a requirement, and what is only prose
 
       ## The system shall accept a `submitted` order
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And every requirement in "a.req.md" carries an id

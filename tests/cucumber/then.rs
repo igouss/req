@@ -161,6 +161,26 @@ fn file_does_not_exist(world: &mut ReqWorld, path: String) {
     );
 }
 
+#[then(expr = "the last git command exits {int}")]
+fn the_last_git_command_exits(world: &mut ReqWorld, expected: i32) {
+    assert_eq!(world.git_exit, Some(expected), "git exit code");
+}
+
+#[then(expr = "the id registry records every id in {string}")]
+fn the_registry_records_every_id_in(world: &mut ReqWorld, path: String) {
+    let declared: BTreeSet<String> = leading_ids(&world.read_text(&path));
+    assert!(!declared.is_empty(), "{path} declares no id");
+    let recorded: BTreeSet<String> = world.recorded();
+    let missing: Vec<&String> = declared.difference(&recorded).collect();
+    assert!(missing.is_empty(), "the registry lacks {missing:?}; it holds {recorded:?}");
+}
+
+#[then(expr = "the id registry holds {int} records")]
+fn the_registry_holds(world: &mut ReqWorld, expected: usize) {
+    let recorded: BTreeSet<String> = world.recorded();
+    assert_eq!(recorded.len(), expected, "{recorded:?}");
+}
+
 #[then(expr = "every requirement in {string} carries an id")]
 fn every_requirement_carries_an_id(world: &mut ReqWorld, path: String) {
     let text: String = world.read_text(&path);

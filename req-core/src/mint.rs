@@ -18,8 +18,9 @@ use crate::document::{
 };
 use crate::error::ReqError;
 use crate::numbering::next_children;
-use crate::parse;
 use crate::declared;
+use crate::parse;
+use crate::registry::{self, Issued, Record, Registry};
 use crate::source::SourceSet;
 use crate::splice::{self, Edit};
 
@@ -87,6 +88,8 @@ pub struct MintPlan {
     documents: Vec<MintedDocument>,
     /// Every id the run issued, across every document.
     minted: Vec<Id>,
+    /// A registry record for every id the run issued.
+    records: Vec<Record>,
 }
 
 impl MintPlan {
@@ -101,6 +104,14 @@ impl MintPlan {
     #[must_use]
     pub fn minted_ids(&self) -> &[Id] {
         &self.minted
+    }
+
+    /// The registry record of every id the run issued. The shell writes these before the
+    /// documents: a record without its construct is a retired id, harmless, while a construct
+    /// without its record is a refusal on the next run.
+    #[must_use]
+    pub fn records(&self) -> &[Record] {
+        &self.records
     }
 
     /// Would this plan change anything?
@@ -119,20 +130,21 @@ struct DocumentMint {
     minted: Vec<Id>,
 }
 
-/// The child numbers a requirement's criteria already hold.
-fn taken_children(requirement: &MintedRequirement) -> Vec<u32> {
-    requirement
-        .criteria()
-        .iter()
-        .filter_map(|slot: &CriterionSlot| match *slot {
-            CriterionSlot::Minted(ref minted) => minted.id().child_path().last().copied(),
-            CriterionSlot::Unminted(_) => None,
-        })
+/// The child numbers of `parent` that are spent: every one a document declares or the
+/// registry remembers, so a criterion deleted from its document keeps its number.
+fn taken_children(parent: &Id, live: &BTreeSet<Id>) -> Vec<u32> {
+    live.iter()
+        .filter(|id: &&Id| id.parent().as_ref() == Some(parent))
+        .filter_map(|id: &Id| id.child_path().last().copied())
         .collect()
 }
 
 /// Number every unaddressed criterion of `requirement`, in source order.
-fn mint_criteria(requirement: &MintedRequirement, into: &mut DocumentMint) {
+fn mint_criteria(
+    requirement: &MintedRequirement,
+    live: &mut BTreeSet<Id>,
+    into: &mut DocumentMint,
+) {
     let unaddressed: Vec<usize> = requirement
         .criteria()
         .iter()
@@ -141,10 +153,12 @@ fn mint_criteria(requirement: &MintedRequirement, into: &mut DocumentMint) {
             CriterionSlot::Minted(_) => None,
         })
         .collect();
-    let numbers: Vec<u32> = next_children(&taken_children(requirement), unaddressed.len());
+    let numbers: Vec<u32> =
+        next_children(&taken_children(requirement.id(), live), unaddressed.len());
     for (at, number) in unaddressed.into_iter().zip(numbers) {
         let id: Id = requirement.id().child(number);
         into.edits.push(Edit::address(at, &id.to_string()));
+        live.insert(id.clone());
         into.minted.push(id);
     }
 }
@@ -176,13 +190,13 @@ fn mint_document(
     let mut mint: DocumentMint = DocumentMint::default();
     for slot in document.requirements() {
         match *slot {
-            RequirementSlot::Minted(ref minted) => mint_criteria(minted, &mut mint),
+            RequirementSlot::Minted(ref minted) => mint_criteria(minted, live, &mut mint),
             RequirementSlot::Unminted(ref unminted) => {
                 let id: Id = mint_requirement(unminted, &issuer, seed, live)?;
                 mint.edits.push(Edit::address(unminted.at(), &id.to_string()));
                 mint.minted.push(id.clone());
                 let addressed: MintedRequirement = assign_id(unminted.clone(), id);
-                mint_criteria(&addressed, &mut mint);
+                mint_criteria(&addressed, live, &mut mint);
             }
         }
     }
@@ -194,15 +208,20 @@ fn mint_document(
 /// # Errors
 ///
 /// Any [`ReqError`] a document in the **full** set earns, including
-/// [`ReqError::DuplicateId`], and [`ReqError::IdSpace`] when `hashid` runs out of room rather
-/// than reissue a live id.
-pub fn plan_mint(sources: &SourceSet, seed: MintSeed) -> Result<MintPlan, ReqError> {
+/// [`ReqError::DuplicateId`], [`ReqError::Unrecorded`] when a declared id has no registry
+/// record, and [`ReqError::IdSpace`] when `hashid` runs out of room rather than reissue a live
+/// id.
+pub fn plan_mint(
+    sources: &SourceSet,
+    registry: &Registry,
+    seed: MintSeed,
+) -> Result<MintPlan, ReqError> {
     let documents: Vec<Document> = sources
         .documents()
         .iter()
         .map(parse::document)
         .collect::<Result<Vec<Document>, ReqError>>()?;
-    let mut live: BTreeSet<Id> = declared::build(&documents)?.into_keys().collect();
+    let mut live: BTreeSet<Id> = registry::live(&declared::build(&documents)?, registry)?;
 
     let mut plan: MintPlan = MintPlan::default();
     for document in documents.iter().filter(|document: &&Document| document.is_matched()) {
@@ -211,6 +230,9 @@ pub fn plan_mint(sources: &SourceSet, seed: MintSeed) -> Result<MintPlan, ReqErr
             continue;
         }
         plan.minted.extend(mint.minted.iter().cloned());
+        plan.records.extend(mint.minted.iter().map(|id: &Id| {
+            Record::new(id.clone(), document.path(), Issued::Minted(seed.instant()))
+        }));
         plan.documents.push(MintedDocument {
             path: document.path().to_owned(),
             text: splice::apply(document.text(), mint.edits),
@@ -228,7 +250,10 @@ mod tests {
     )]
 
     use super::{plan_mint, MintPlan, MintSeed};
+    use crate::declared;
     use crate::error::ReqError;
+    use crate::parse;
+    use crate::registry::{adopt, Issued, Record, RecordFile, Registry};
     use crate::source::{SourceDoc, SourceSet};
     use chrono::{DateTime, Utc};
 
@@ -246,9 +271,33 @@ mod tests {
         SourceDoc::matched(path, format!("---\nprefix: req-x\n---\n\n{body}"))
     }
 
-    /// The plan for `documents`.
+    /// The registry recording every id `documents` declare, plus `retired`.
+    fn recording(documents: &[SourceDoc], retired: &[&str]) -> Registry {
+        let parsed: Vec<crate::document::Document> = documents
+            .iter()
+            .filter_map(|source: &SourceDoc| parse::document(source).ok())
+            .collect();
+        let declared_ids: std::collections::BTreeMap<hashid::Id, String> =
+            declared::build(&parsed).unwrap_or_default();
+        let mut records: Vec<Record> = adopt(&declared_ids, &Registry::default());
+        records.extend(retired.iter().map(|text: &&str| {
+            Record::new(
+                hashid::Id::parse(text).expect("an id"),
+                "gone.req.md",
+                Issued::BeforeRegistry,
+            )
+        }));
+        let files: Vec<RecordFile> = records
+            .iter()
+            .map(|record: &Record| RecordFile::new(record.file_name(), record.text()))
+            .collect();
+        Registry::read(&files).expect("a registry")
+    }
+
+    /// The plan for `documents`, against a registry recording what they declare.
     fn plan(documents: Vec<SourceDoc>) -> MintPlan {
-        plan_mint(&SourceSet::new(documents), instant()).expect("a plan")
+        let registry: Registry = recording(&documents, &[]);
+        plan_mint(&SourceSet::new(documents), &registry, instant()).expect("a plan")
     }
 
     /// R2, R19 — a document with nothing to mint yields no edit, so the shell writes no file
@@ -379,6 +428,7 @@ mod tests {
                     "## `req-x-q11c` Another\n\n### Acceptance\n\n1. `req-x-q11c.1` One.\n",
                 ),
             ]),
+            &Registry::default(),
             instant(),
         );
         assert!(matches!(
@@ -408,5 +458,74 @@ mod tests {
             .unwrap_or_default();
         assert!(text.contains(&format!("`{root}.1`")), "{text}");
         assert!(text.contains(&format!("`{root}.2`")), "{text}");
+    }
+
+    /// A number the registry remembers is spent even after its criterion left the document.
+    #[test]
+    fn a_child_number_only_the_registry_remembers_is_never_reissued() {
+        // one: `.3` was deleted from the document; the next criterion takes `.4`.
+        let documents: Vec<SourceDoc> = vec![doc(
+            "a.req.md",
+            "## `req-x-8cda` A requirement\n\n### Acceptance\n\n- `req-x-8cda.1` One.\n- `req-x-8cda.2` Two.\n- Four.\n",
+        )];
+        let registry: Registry = recording(&documents, &["req-x-8cda.3"]);
+        let planned: MintPlan =
+            plan_mint(&SourceSet::new(documents), &registry, instant()).expect("a plan");
+        let minted: Vec<String> = planned.minted_ids().iter().map(ToString::to_string).collect();
+        assert_eq!(minted, vec!["req-x-8cda.4".to_owned()]);
+    }
+
+    /// A requirement id only the registry remembers is never issued again.
+    #[test]
+    fn a_requirement_id_only_the_registry_remembers_is_never_reissued() {
+        // one: the id the same seed issues against an empty registry, retired.
+        let first: String = plan(vec![doc("a.req.md", "## A requirement\n")])
+            .minted_ids()
+            .first()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let documents: Vec<SourceDoc> = vec![doc("a.req.md", "## A requirement\n")];
+        let registry: Registry = recording(&documents, &[&first]);
+        let second: String = plan_mint(&SourceSet::new(documents), &registry, instant())
+            .expect("a plan")
+            .minted_ids()
+            .first()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        assert_ne!(second, first);
+        assert_ne!(second, "");
+    }
+
+    /// Every issued id comes with exactly one record, naming its document and instant.
+    #[test]
+    fn every_issued_id_has_a_record() {
+        // zero: nothing issued, nothing recorded.
+        assert_eq!(plan(vec![doc("a.req.md", "## `req-x-8cda` A\n")]).records().len(), 0);
+        // many: a requirement and two criteria.
+        let planned: MintPlan = plan(vec![doc(
+            "a.req.md",
+            "## A requirement\n\n### Acceptance\n\n- One.\n- Two.\n",
+        )]);
+        let recorded: Vec<hashid::Id> = planned
+            .records()
+            .iter()
+            .map(|record: &Record| record.id().clone())
+            .collect();
+        assert_eq!(recorded, planned.minted_ids().to_vec());
+        assert!(planned.records().iter().all(|record: &Record| record
+            .text()
+            .contains("document: a.req.md\nminted: 2026-07-10T12:34:56.789012345Z")));
+    }
+
+    /// A declared id with no record refuses the whole mint.
+    #[test]
+    fn a_declared_id_with_no_record_refuses_the_mint() {
+        // one: the registry is empty, the document declares one id.
+        let refused: Result<MintPlan, ReqError> = plan_mint(
+            &SourceSet::new(vec![doc("a.req.md", "## `req-x-8cda` A\n\n## B\n")]),
+            &Registry::default(),
+            instant(),
+        );
+        assert!(matches!(refused, Err(ReqError::Unrecorded { .. })));
     }
 }

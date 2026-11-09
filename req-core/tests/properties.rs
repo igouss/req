@@ -23,7 +23,10 @@ use std::collections::BTreeSet;
 
 use chrono::{DateTime, Utc};
 use proptest::prelude::*;
-use req_core::{generate, plan_mint, MintPlan, MintSeed, SourceDoc, SourceSet};
+use req_core::{
+    generate, plan_init, plan_mint, MintPlan, MintSeed, Record, RecordFile, Registry, SourceDoc,
+    SourceSet,
+};
 
 /// The instant every mint in this file runs at.
 const INSTANT: &str = "2026-07-10T12:34:56.789012345Z";
@@ -60,6 +63,16 @@ fn projection_of(text: String) -> String {
     String::from_utf8(generate(&sources).expect("a projection")).expect("utf-8")
 }
 
+/// The registry `req init` would leave for `sources`.
+fn registry_of(sources: &SourceSet) -> Registry {
+    let files: Vec<RecordFile> = plan_init(sources, &Registry::default())
+        .expect("an init plan")
+        .iter()
+        .map(|record: &Record| RecordFile::new(record.file_name(), record.text()))
+        .collect();
+    Registry::read(&files).expect("a registry")
+}
+
 proptest! {
     /// R25, R45 — the row order comes from a sort over ids, so reversing the source order
     /// cannot move a byte. Two ids is already "many" for an ordering law.
@@ -94,7 +107,7 @@ proptest! {
     ) {
         let ids: Vec<String> = hashes.iter().cloned().collect();
         let sources: SourceSet = SourceSet::new(vec![SourceDoc::matched("a.req.md", document(&ids))]);
-        let plan: MintPlan = plan_mint(&sources, MintSeed::at(instant())).expect("a plan");
+        let plan: MintPlan = plan_mint(&sources, &registry_of(&sources), MintSeed::at(instant())).expect("a plan");
         prop_assert!(plan.minted_ids().is_empty());
     }
 

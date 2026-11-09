@@ -38,6 +38,9 @@ use cucumber::gherkin::Step;
 use cucumber::World;
 use hashid::Id;
 
+/// Where `req` keeps its id registry, relative to the invocation directory.
+const REGISTRY: &str = ".req/ids";
+
 /// Hands out one scratch directory per scenario. Scenarios run concurrently, so the
 /// directory — not a shared process working directory — is what keeps them apart.
 static SCRATCH_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -61,6 +64,8 @@ struct ReqWorld {
     stdout: String,
     /// The last run's stderr.
     stderr: String,
+    /// The last git command's exit code.
+    git_exit: Option<i32>,
 }
 
 impl Default for ReqWorld {
@@ -80,6 +85,7 @@ impl Default for ReqWorld {
             exit: None,
             stdout: String::new(),
             stderr: String::new(),
+            git_exit: None,
         }
     }
 }
@@ -100,6 +106,28 @@ impl ReqWorld {
         std::fs::read(self.root.join(rel)).unwrap_or_else(|e: std::io::Error| {
             panic!("reading {rel}: {e}");
         })
+    }
+
+    /// Write the registry record of `id`, declared in `document`, as `req init` would adopt
+    /// it. Written by hand here, not by `req`, so a scenario's premise does not depend on the
+    /// code it is testing.
+    fn record(&mut self, id: &str, document: &str) {
+        self.write(
+            &format!("{REGISTRY}/{id}"),
+            &format!("id: {id}\ndocument: {document}\nminted: before-registry"),
+        );
+    }
+
+    /// The ids the registry under the scratch root records, by file name.
+    fn recorded(&self) -> BTreeSet<String> {
+        std::fs::read_dir(self.root.join(REGISTRY))
+            .map(|entries: std::fs::ReadDir| {
+                entries
+                    .filter_map(Result::ok)
+                    .map(|entry: std::fs::DirEntry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The text at `rel`.

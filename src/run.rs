@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use req_core::{
-    check, generate, plan_mint, CheckVerdict, MintPlan, MintSeed, MintedDocument, ReqError,
-    SourceDoc, SourceSet,
+    check, generate, plan_init, plan_mint, CheckVerdict, MintPlan, MintSeed, MintedDocument,
+    Record, RecordFile, Registry, ReqError, SourceDoc, SourceSet,
 };
 
 use crate::cli::{Format, Invocation, Mode, UsageError};
@@ -33,6 +33,9 @@ pub enum Failure {
     /// The committed projection is not there. This is never a silent first run: a missing
     /// file and an out-of-date file are different answers, and only one of them is drift.
     MissingProjection(PathBuf),
+    /// There is no id registry. Minting without one would issue ids no other branch can see,
+    /// so this is never a silent first run either.
+    NoRegistry,
     /// The documents earned a refusal.
     Domain(ReqError),
 }
@@ -48,6 +51,11 @@ impl std::fmt::Display for Failure {
                 "{} does not exist; `check` compares against a committed projection and \
                  never writes one",
                 path.display()
+            ),
+            Self::NoRegistry => write!(
+                formatter,
+                "there is no id registry at {}; run `req init` here first",
+                fsio::REGISTRY
             ),
             Self::Domain(ref error) => write!(formatter, "{error}"),
         }
@@ -85,6 +93,60 @@ fn sources(root: &Path, glob: Option<&str>) -> Result<SourceSet, Failure> {
     Ok(SourceSet::new(documents))
 }
 
+/// The registry under `root`, or `None` when there is none.
+fn registry(root: &Path) -> Result<Option<Registry>, Failure> {
+    let Some(files) = fsio::read_registry(root)? else {
+        return Ok(None);
+    };
+    let records: Vec<RecordFile> = files
+        .into_iter()
+        .map(|(name, text): (String, String)| RecordFile::new(name, text))
+        .collect();
+    Ok(Some(Registry::read(&records)?))
+}
+
+/// The registry under `root`, which `mint` and `check` cannot run without.
+fn required_registry(root: &Path) -> Result<Registry, Failure> {
+    registry(root)?.ok_or(Failure::NoRegistry)
+}
+
+/// Where each record is written, and what it holds.
+fn record_writes(records: &[Record]) -> Vec<(PathBuf, String)> {
+    records
+        .iter()
+        .map(|record: &Record| {
+            (
+                Path::new(fsio::REGISTRY).join(record.file_name()),
+                record.text(),
+            )
+        })
+        .collect()
+}
+
+/// `init`: create the registry if there is none, and record every id it lacks.
+fn run_init(root: &Path, invocation: &Invocation) -> Result<Outcome, Failure> {
+    let set: SourceSet = sources(root, None)?;
+    let existing: Option<Registry> = registry(root)?;
+    let created: bool = existing.is_none();
+    let records: Vec<Record> = plan_init(&set, &existing.unwrap_or_default())?;
+    std::fs::create_dir_all(root.join(fsio::REGISTRY))?;
+    fsio::write_all(root, &record_writes(&records))?;
+    let recorded: Vec<String> = records
+        .iter()
+        .map(|record: &Record| record.id().to_string())
+        .collect();
+    let verdict: String = match invocation.format {
+        Format::Text => report::initialised(fsio::REGISTRY, created, &recorded),
+        Format::Json => json::object(&[
+            Field::Text("mode", Mode::Init.word().to_owned()),
+            Field::Number("exit", 0),
+            Field::Text("registry", fsio::REGISTRY.to_owned()),
+            Field::List("recorded", recorded),
+        ]),
+    };
+    Ok(Outcome::clean(verdict))
+}
+
 /// The path `--out` names, resolved against the invocation directory.
 fn out_path(root: &Path, invocation: &Invocation) -> Result<PathBuf, Failure> {
     invocation
@@ -100,8 +162,10 @@ fn run_mint(
     invocation: &Invocation,
     now: DateTime<Utc>,
 ) -> Result<Outcome, Failure> {
+    let registry: Registry = required_registry(root)?;
     let set: SourceSet = sources(root, invocation.glob.as_deref())?;
-    let plan: MintPlan = plan_mint(&set, MintSeed::at(now))?;
+    let plan: MintPlan = plan_mint(&set, &registry, MintSeed::at(now))?;
+    fsio::write_all(root, &record_writes(plan.records()))?;
     let edits: Vec<(PathBuf, String)> = plan
         .documents()
         .iter()
@@ -151,11 +215,12 @@ fn run_generate(root: &Path, invocation: &Invocation) -> Result<Outcome, Failure
 
 /// `check`: regenerate in memory and compare. Writes nothing, ever.
 fn run_check(root: &Path, invocation: &Invocation) -> Result<Outcome, Failure> {
+    let registry: Registry = required_registry(root)?;
     let set: SourceSet = sources(root, invocation.glob.as_deref())?;
     let out: PathBuf = out_path(root, invocation)?;
     let committed: Vec<u8> =
         std::fs::read(&out).map_err(|_| Failure::MissingProjection(out.clone()))?;
-    let verdict: CheckVerdict = check(&set, &committed)?;
+    let verdict: CheckVerdict = check(&set, &registry, &committed)?;
     let code: u8 = u8::from(verdict.has_drift());
     let stdout: String = match invocation.format {
         Format::Text if verdict.has_drift() => report::drifted(&out),
@@ -192,6 +257,7 @@ pub fn execute(
     now: DateTime<Utc>,
 ) -> Result<Outcome, Failure> {
     match invocation.mode {
+        Mode::Init => run_init(root, invocation),
         Mode::Mint => run_mint(root, invocation, now),
         Mode::Generate => run_generate(root, invocation),
         Mode::Check => run_check(root, invocation),

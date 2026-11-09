@@ -8,6 +8,8 @@
 
 use crate::error::ReqError;
 use crate::generate::generate;
+use crate::init::audit;
+use crate::registry::Registry;
 use crate::source::SourceSet;
 
 /// What `check` found: the bytes that should be committed, beside the bytes that are.
@@ -43,9 +45,15 @@ impl CheckVerdict {
 ///
 /// # Errors
 ///
-/// Any [`ReqError`] the documents earn. A refusal is not drift: it means no conforming
-/// projection exists to compare against.
-pub fn check(sources: &SourceSet, committed: &[u8]) -> Result<CheckVerdict, ReqError> {
+/// Any [`ReqError`] the documents earn, and [`ReqError::Unrecorded`] for a declared id the
+/// registry does not hold. A refusal is not drift: it means no conforming projection exists
+/// to compare against.
+pub fn check(
+    sources: &SourceSet,
+    registry: &Registry,
+    committed: &[u8],
+) -> Result<CheckVerdict, ReqError> {
+    audit(sources, registry)?;
     Ok(CheckVerdict {
         generated: generate(sources)?,
         committed: committed.to_vec(),
@@ -60,7 +68,19 @@ mod tests {
     )]
 
     use super::{check, CheckVerdict};
+    use crate::error::ReqError;
+    use crate::registry::{Issued, Record, RecordFile, Registry};
     use crate::source::{SourceDoc, SourceSet};
+
+    /// The registry recording `req-x-8cda`.
+    fn recording_8cda() -> Registry {
+        let record: Record = Record::new(
+            hashid::Id::parse("req-x-8cda").expect("an id"),
+            "a.req.md",
+            Issued::BeforeRegistry,
+        );
+        Registry::read(&[RecordFile::new(record.file_name(), record.text())]).expect("a registry")
+    }
 
     /// The projection of an empty document set.
     const EMPTY: &str = "format: 1\nrequirements[0]{id,verification}:\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n";
@@ -70,14 +90,14 @@ mod tests {
     fn drift_is_byte_inequality() {
         // zero: no difference at all.
         let sources: SourceSet = SourceSet::new(Vec::new());
-        let clean: CheckVerdict = check(&sources, EMPTY.as_bytes()).expect("a verdict");
+        let clean: CheckVerdict = check(&sources, &Registry::default(), EMPTY.as_bytes()).expect("a verdict");
         assert!(!clean.has_drift());
         // one: one byte is enough.
-        let one: CheckVerdict = check(&sources, EMPTY.replace("format: 1", "format: 2").as_bytes())
+        let one: CheckVerdict = check(&sources, &Registry::default(), EMPTY.replace("format: 1", "format: 2").as_bytes())
             .expect("a verdict");
         assert!(one.has_drift());
         // many: a wholly different file.
-        let many: CheckVerdict = check(&sources, b"nothing like a projection").expect("a verdict");
+        let many: CheckVerdict = check(&sources, &Registry::default(), b"nothing like a projection").expect("a verdict");
         assert!(many.has_drift());
     }
 
@@ -90,8 +110,22 @@ mod tests {
             "a.req.md",
             "---\nprefix: req-x\n---\n\n## `req-x-8cda` A requirement\n",
         )]);
-        let verdict: CheckVerdict = check(&sources, b"drifted").expect("a verdict");
+        let verdict: CheckVerdict = check(&sources, &recording_8cda(), b"drifted").expect("a verdict");
         assert_eq!(verdict.committed(), b"drifted");
         assert!(String::from_utf8_lossy(verdict.generated()).contains("req-x-8cda,test"));
+    }
+
+    /// A declared id the registry lacks refuses the check, so a lost record cannot reach main.
+    #[test]
+    fn an_unrecorded_id_refuses_the_check() {
+        // one: one declared id, an empty registry.
+        let sources: SourceSet = SourceSet::new(vec![SourceDoc::matched(
+            "a.req.md",
+            "---\nprefix: req-x\n---\n\n## `req-x-8cda` A requirement\n",
+        )]);
+        assert!(matches!(
+            check(&sources, &Registry::default(), b""),
+            Err(ReqError::Unrecorded { .. })
+        ));
     }
 }

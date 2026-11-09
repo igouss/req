@@ -102,5 +102,5 @@ Confirmed working, so no defensive work is needed:
   `DateTime<Utc>` type; only the shell may call `Utc::now()`.
 - `tests/cucumber.rs` refuses to run against an empty `features/` directory. A suite that
   passes because it ran nothing is the same false green.
-- `SPEC.md` declares **17** acceptance ids. `.da/gate` fails until every one of them is cited
+- `SPEC.md` declared **17** acceptance ids at the time (26 since the id registry). `.da/gate` fails until every one of them is cited
   by an `@`-tag in `features/`.

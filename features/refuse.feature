@@ -245,6 +245,7 @@ Feature: refusal — exit 2 when no conforming projection can be written
 
       ## The system shall accept a submitted order
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 2
     And stdout is empty

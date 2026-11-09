@@ -17,7 +17,8 @@
 use chrono::{DateTime, Utc};
 use hashid::{Id, IdError};
 use req_core::{
-    check, generate, plan_mint, CheckVerdict, MintPlan, MintSeed, ReqError, SourceDoc, SourceSet,
+    check, generate, plan_init, plan_mint, CheckVerdict, MintPlan, MintSeed, Record, RecordFile,
+    Registry, ReqError, SourceDoc, SourceSet,
 };
 
 /// The instant every mint in this file runs at. The shell supplies the clock; the domain
@@ -29,6 +30,16 @@ const UNMINTED: &str = "---\nprefix: req-x\n---\n\n## The system shall accept a 
 
 /// The projection of nothing at all.
 const EMPTY_PROJECTION: &str = "format: 1\nrequirements[0]{id,verification}:\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n";
+
+/// The registry `req init` would leave for `sources`.
+fn registry_of(sources: &SourceSet) -> Registry {
+    let files: Vec<RecordFile> = plan_init(sources, &Registry::default())
+        .expect("an init plan")
+        .iter()
+        .map(|record: &Record| RecordFile::new(record.file_name(), record.text()))
+        .collect();
+    Registry::read(&files).expect("a registry")
+}
 
 /// The fixed instant, parsed.
 fn instant() -> DateTime<Utc> {
@@ -44,7 +55,7 @@ fn instant() -> DateTime<Utc> {
 #[test]
 fn a_narrowed_mint_never_reissues_an_id_that_is_live_elsewhere() {
     let alone: SourceSet = SourceSet::new(vec![SourceDoc::matched("a.req.md", UNMINTED)]);
-    let first: MintPlan = plan_mint(&alone, MintSeed::at(instant())).expect("a plan");
+    let first: MintPlan = plan_mint(&alone, &registry_of(&alone), MintSeed::at(instant())).expect("a plan");
     let issued: Id = first.minted_ids().first().expect("one minted id").clone();
 
     let elsewhere: String =
@@ -53,7 +64,7 @@ fn a_narrowed_mint_never_reissues_an_id_that_is_live_elsewhere() {
         SourceDoc::matched("a.req.md", UNMINTED),
         SourceDoc::unmatched("b.req.md", elsewhere),
     ]);
-    let second: MintPlan = plan_mint(&with_neighbour, MintSeed::at(instant())).expect("a plan");
+    let second: MintPlan = plan_mint(&with_neighbour, &registry_of(&with_neighbour), MintSeed::at(instant())).expect("a plan");
     let reissued: Id = second.minted_ids().first().expect("one minted id").clone();
 
     assert_ne!(
@@ -66,7 +77,7 @@ fn a_narrowed_mint_never_reissues_an_id_that_is_live_elsewhere() {
 #[test]
 fn a_minted_id_is_a_hashid_value() {
     let sources: SourceSet = SourceSet::new(vec![SourceDoc::matched("a.req.md", UNMINTED)]);
-    let plan: MintPlan = plan_mint(&sources, MintSeed::at(instant())).expect("a plan");
+    let plan: MintPlan = plan_mint(&sources, &registry_of(&sources), MintSeed::at(instant())).expect("a plan");
     let ids: &[Id] = plan.minted_ids();
     let round_tripped: Id = Id::parse(&ids[0].to_string()).expect("a well-formed id");
     assert_eq!(&round_tripped, &ids[0]);
@@ -87,7 +98,7 @@ fn generating_from_zero_documents_emits_three_empty_tables() {
 fn check_agrees_when_the_committed_bytes_are_the_generated_bytes() {
     let sources: SourceSet = SourceSet::new(Vec::new());
     let verdict: CheckVerdict =
-        check(&sources, EMPTY_PROJECTION.as_bytes()).expect("a verdict");
+        check(&sources, &Registry::default(), EMPTY_PROJECTION.as_bytes()).expect("a verdict");
     assert!(!verdict.has_drift());
 }
 
@@ -96,7 +107,7 @@ fn check_agrees_when_the_committed_bytes_are_the_generated_bytes() {
 fn check_reports_drift_when_one_byte_differs() {
     let sources: SourceSet = SourceSet::new(Vec::new());
     let committed: String = EMPTY_PROJECTION.replace("format: 1", "format: 2");
-    let verdict: CheckVerdict = check(&sources, committed.as_bytes()).expect("a verdict");
+    let verdict: CheckVerdict = check(&sources, &Registry::default(), committed.as_bytes()).expect("a verdict");
     assert!(verdict.has_drift());
 }
 

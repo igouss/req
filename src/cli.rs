@@ -12,6 +12,8 @@ use std::path::PathBuf;
 /// What the operator asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
+    /// Create the id registry if there is none, and record every id the documents declare.
+    Init,
     /// Give an address to everything that has none.
     Mint,
     /// Write the projection.
@@ -24,6 +26,7 @@ impl Mode {
     /// The word the operator typed, and the word the verdict carries back.
     pub fn word(self) -> &'static str {
         match self {
+            Self::Init => "init",
             Self::Mint => "mint",
             Self::Generate => "generate",
             Self::Check => "check",
@@ -33,6 +36,7 @@ impl Mode {
     /// The mode `word` names, if any.
     fn parse(word: &str) -> Option<Self> {
         match word {
+            "init" | "--init" => Some(Self::Init),
             "mint" => Some(Self::Mint),
             "generate" => Some(Self::Generate),
             "check" => Some(Self::Check),
@@ -42,7 +46,18 @@ impl Mode {
 
     /// Does this mode read and write the committed projection?
     fn needs_out(self) -> bool {
-        !matches!(self, Self::Mint)
+        match self {
+            Self::Init | Self::Mint => false,
+            Self::Generate | Self::Check => true,
+        }
+    }
+
+    /// Does this mode act on a narrowed set? `init` records the full set, always.
+    fn takes_glob(self) -> bool {
+        match self {
+            Self::Init => false,
+            Self::Mint | Self::Generate | Self::Check => true,
+        }
     }
 }
 
@@ -90,15 +105,21 @@ pub enum UsageError {
 impl std::fmt::Display for UsageError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match *self {
-            Self::NoMode => write!(formatter, "no mode: expected `mint`, `generate` or `check`"),
-            Self::UnknownMode(ref word) => {
-                write!(formatter, "`{word}` is not a mode: expected `mint`, `generate` or `check`")
-            }
+            Self::NoMode => write!(
+                formatter,
+                "no mode: expected `init`, `mint`, `generate` or `check`"
+            ),
+            Self::UnknownMode(ref word) => write!(
+                formatter,
+                "`{word}` is not a mode: expected `init`, `mint`, `generate` or `check`"
+            ),
             Self::UnknownOption(ref option) => write!(formatter, "unknown option `{option}`"),
             Self::MissingValue(ref option) => write!(formatter, "`{option}` needs a value"),
-            Self::ExtraArgument(ref argument) => {
-                write!(formatter, "unexpected argument `{argument}`: a mode takes at most one glob")
-            }
+            Self::ExtraArgument(ref argument) => write!(
+                formatter,
+                "unexpected argument `{argument}`: `init` takes no glob, and every other mode \
+                 takes at most one"
+            ),
             Self::MissingOut(mode) => {
                 write!(formatter, "`{}` needs `--out <path>`", mode.word())
             }
@@ -114,12 +135,21 @@ pub const HELP: &str = "\
 req — a stable address for every requirement, and a projection of the set.
 
 USAGE:
+    req init                           [--format text|json]
     req mint     [<glob>]              [--format text|json]
     req generate [<glob>] --out <path> [--format text|json]
     req check    [<glob>] --out <path> [--format text|json]
 
 The document set is `**/*.req.md` under the invocation directory. <glob> narrows what
 the run acts on; it never narrows what the run knows to be already addressed.
+
+The id registry is `.req/ids/` under the invocation directory: one file per id ever
+issued, committed with the documents. `init` creates it and records every id the
+documents already carry; it never removes a record, so running it again is safe.
+`--init` is accepted as a spelling of `init`. `mint` and `check` refuse without a
+registry, and refuse when it holds an unresolved merge conflict or lacks an id a
+document declares. Two branches that issue different ids merge cleanly; two that
+issue the same id conflict on its record, and `req` refuses until that is resolved.
 
 EXIT CODES:
     0  clean
@@ -164,7 +194,9 @@ pub fn parse(arguments: &[String]) -> Result<Invocation, UsageError> {
             option if option.starts_with('-') => {
                 return Err(UsageError::UnknownOption(option.to_owned()))
             }
-            positional if glob.is_none() => glob = Some(positional.to_owned()),
+            positional if glob.is_none() && mode.takes_glob() => {
+                glob = Some(positional.to_owned());
+            }
             extra => return Err(UsageError::ExtraArgument(extra.to_owned())),
         }
     }
@@ -205,6 +237,13 @@ mod tests {
         assert_eq!(invocation("").err(), Some(UsageError::NoMode));
         // one: a mode that needs no `--out`.
         assert_eq!(invocation("mint").map(|it: Invocation| it.mode).ok(), Some(Mode::Mint));
+        // one: init, in either spelling, needs none either.
+        assert_eq!(invocation("init").map(|it: Invocation| it.mode).ok(), Some(Mode::Init));
+        assert_eq!(invocation("--init").map(|it: Invocation| it.mode).ok(), Some(Mode::Init));
+        assert_eq!(
+            invocation("mint --init").err(),
+            Some(UsageError::UnknownOption("--init".to_owned()))
+        );
         // many: the two that do.
         assert_eq!(
             invocation("generate --out r.toon").map(|it: Invocation| it.mode).ok(),
@@ -258,6 +297,11 @@ mod tests {
         assert_eq!(
             invocation("mint a.req.md").map(|it: Invocation| it.glob).ok(),
             Some(Some("a.req.md".to_owned()))
+        );
+        // one: init takes none, because it always records the full set.
+        assert_eq!(
+            invocation("init a.req.md").err(),
+            Some(UsageError::ExtraArgument("a.req.md".to_owned()))
         );
         // many: a second one is a refusal, because the run would silently use only the first.
         assert_eq!(

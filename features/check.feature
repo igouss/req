@@ -30,6 +30,7 @@ Feature: check — the committed projection is compared, never repaired
         req-x-8cda.1,req-x-8cda
       criteria_exempt[0]{id,requirement,reason}:
       """
+    And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
     Then the exit code is 0
     And stderr is empty
@@ -59,6 +60,7 @@ Feature: check — the committed projection is compared, never repaired
         req-x-8cda.9,req-x-8cda
       criteria_exempt[0]{id,requirement,reason}:
       """
+    And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
     Then the exit code is 1
     And stderr contains "req-x-8cda.9"
@@ -90,6 +92,7 @@ Feature: check — the committed projection is compared, never repaired
         req-x-8cda.8,req-x-8cda
       criteria_exempt[0]{id,requirement,reason}:
       """
+    And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
     Then the exit code is 1
     And stderr contains "req-x-8cda.7"
@@ -105,6 +108,7 @@ Feature: check — the committed projection is compared, never repaired
 
       ## `req-x-8cda` — The system shall accept a submitted order
       """
+    And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
     Then the exit code is 2
     And stderr contains "requirements.toon"
@@ -128,6 +132,7 @@ Feature: check — the committed projection is compared, never repaired
       criteria[0]{id,requirement}:
       criteria_exempt[0]{id,requirement,reason}:
       """
+    And the id registry records every id in the documents
     When I run req "check --out requirements.toon --format json"
     Then the exit code is 1
     And stdout has the json field "mode" with value "check"

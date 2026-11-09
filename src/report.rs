@@ -67,6 +67,20 @@ pub fn minted(plan: &MintPlan) -> String {
     )
 }
 
+/// What an init did: whether it created the registry, and every id it recorded.
+pub fn initialised(registry: &str, created: bool, recorded: &[String]) -> String {
+    let listing: String = recorded
+        .iter()
+        .map(|id: &String| format!("  {id}\n"))
+        .collect::<Vec<String>>()
+        .concat();
+    let what: &str = if created { "created" } else { "already there" };
+    format!(
+        "{listing}req: init — {registry} {what}, {} recorded\n",
+        plural(recorded.len(), "id")
+    )
+}
+
 /// What a generate wrote.
 pub fn generated(out: &Path, documents: usize) -> String {
     format!(

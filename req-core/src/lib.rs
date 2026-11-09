@@ -10,12 +10,16 @@
 //!
 //! # The driving port
 //!
-//! Three use cases, each a pure function from values to values:
+//! Four use cases, each a pure function from values to values:
 //!
-//! - [`plan_mint`] — the full document set in, a total [`MintPlan`] out. It writes nothing;
-//!   the shell writes a plan that came back whole, which is what makes a mint all-or-nothing.
+//! - [`plan_init`] — the full document set and the [`Registry`] in, the [`Record`]s that make
+//!   the registry hold every declared id out.
+//! - [`plan_mint`] — the full document set and the registry in, a total [`MintPlan`] out. It
+//!   writes nothing; the shell writes a plan that came back whole, which is what makes a mint
+//!   all-or-nothing.
 //! - [`generate`] — the matched documents in, the projection's bytes out.
-//! - [`check`] — the matched documents and the committed bytes in, a [`CheckVerdict`] out.
+//! - [`check`] — the full document set, the registry and the committed bytes in, a
+//!   [`CheckVerdict`] out.
 //!
 //! # Mint once
 //!
@@ -38,11 +42,13 @@ mod document;
 mod error;
 mod frontmatter;
 mod generate;
+mod init;
 mod mint;
 mod numbering;
 mod outline;
 mod parse;
 mod projection;
+mod registry;
 mod source;
 mod splice;
 mod toon;
@@ -58,6 +64,8 @@ pub use document::{
 };
 pub use error::ReqError;
 pub use generate::generate;
+pub use init::plan_init;
 pub use mint::{plan_mint, MintPlan, MintSeed, MintedDocument};
 pub use parse::document as parse_document;
+pub use registry::{Issued, Record, RecordFile, Registry};
 pub use source::{SourceDoc, SourceSet};

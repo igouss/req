@@ -25,8 +25,11 @@ findings — none of which touched the arithmetic, all of which touched suppress
 floors, and rules about prose. `../binding-contract/evidence/` holds the measurements. **Do not
 re-add what is in NON-GOALS.**
 
-## MODES — exactly three
+## MODES — exactly four
 
+- **`req init`** (also spelled `req --init`) — create the id registry if there is none, and
+  record every id the documents already declare. Never removes a record; a second run records
+  nothing and rewrites nothing. Takes no glob: it always records the full set.
 - **`req mint [<glob>]`** — assign ids to requirements and criteria that have none, editing
   documents in place. **Never overwrites an existing id.** Prints what it minted.
 - **`req generate [<glob>] --out <path>`** — write the projection. Deterministic and
@@ -35,6 +38,38 @@ re-add what is in NON-GOALS.**
   committed file. Exit 1 with a unified diff on drift.
 
 Default glob: `**/*.req.md` under the invocation directory. No `--root`, no upward search.
+
+## THE ID REGISTRY
+
+Agents mint in separate workspaces (branches, worktrees) and merge to main. The documents alone
+cannot make that safe: they forget an id whose construct was deleted, and they cannot see an id
+issued on another branch. So every id ever issued is recorded in a registry, committed with the
+documents. See `docs/adr/0001-persisted-id-registry.md`.
+
+- **Location.** `.req/ids/` under the invocation directory. Fixed, for the reason there is no
+  `--root`.
+- **One file per id**, named by the id, holding exactly:
+
+  ```
+  id: req-x-8cda.2
+  document: a.req.md
+  minted: 2026-07-10T12:34:56.789012345Z
+  ```
+
+  `minted` is the instant `mint` issued it, to the nanosecond, or `before-registry` for an id
+  `init` adopted from a document. A record is written once and never rewritten.
+- **Merging.** Distinct ids are distinct files, so two branches that issue different ids merge
+  with no conflict. Two branches that issue the same id write two different files at one path
+  (the instants differ), so git reports an add/add conflict on that record. Two branches that
+  both adopt the same pre-existing id write identical bytes and merge cleanly.
+- **Audit before acting.** `mint` and `check` read the registry first and refuse (exit 2):
+  with no registry; when a record holds merge-conflict markers; when a record does not hold the
+  id it is named by; when a document declares an id the registry does not record. `mint` issues
+  nothing until the collection is sound — the operator resolves the duplicate first.
+- **Retired ids stay retired.** Uniqueness and child numbering are decided against the
+  documents **and** the registry: a criterion deleted from its document keeps its number.
+- `generate` does not read the registry. The projection is the documents' set, and nothing from
+  the registry is projected.
 
 ## THE DOCUMENT
 
@@ -65,11 +100,12 @@ Use the `hashid` crate at `../hashid` (already built; read its README and featur
   operation accepts only a requirement carrying no id. This is the load-bearing rule — an id
   is **not recomputable from its text** (the seed is title + description + creator + timestamp
   + nonce), so a regenerated document would change every id and dangle every citation at once.
-- Uniqueness is decided against **every id in the full default document set**, never against a
-  narrowed glob. A narrowed `mint` that builds its registry from matched files only can issue
+- Uniqueness is decided against **every id in the full default document set and every id the
+  registry records**, never against a narrowed glob. A narrowed `mint` that builds its registry from matched files only can issue
   an id already live elsewhere.
 - Criterion ids use `hashid`'s native `child_path`: parent id, `.`, next unused integer.
-  **Numbers are never reused** — a retired `.3` stays retired and the next criterion takes `.4`.
+  **Numbers are never reused** — a retired `.3` stays retired and the next criterion takes `.4`,
+  whether `.3` is still in the document or only in the registry.
 - Two requirements sharing an id is exit 2. A criterion whose `Id::parent()` is not its
   enclosing requirement is exit 2 — position and id are one authority with a checked redundancy.
 
@@ -110,7 +146,9 @@ line and any `--format json` to stdout. **A crash must never read as clean.**
 Exit 2 is reserved for *"no conforming projection can be written"*: an unparseable document, a
 duplicate id, a malformed id, a criterion under the wrong parent, depth ≥ 2, an ordered
 acceptance list, a `.` in the prefix, an exempt requirement with no reason, a non-exempt
-requirement carrying one, or `hashid` returning `Exhausted`.
+requirement carrying one, `hashid` returning `Exhausted`, or — for `mint` and `check` — a
+missing registry, a registry record holding an unresolved merge conflict, a malformed record,
+or a declared id the registry does not record.
 
 ## ARCHITECTURE
 
@@ -149,6 +187,23 @@ Addressable, because this document is the thing it is specifying.
 - `req.acc.check.detects_drift` — mutating one id in the committed projection exits 1 with a
   diff naming it.
 - `req.acc.check.missing_projection_is_error` — exit 2, never a silent first run.
+- `req.acc.init.creates_registry` — `init` in a workspace with no registry creates
+  `.req/ids/` and records every id the documents declare, editing no document.
+- `req.acc.init.is_idempotent` — a second `init` records nothing and rewrites no record,
+  including one for an id no document declares any more.
+- `req.acc.registry.required` — `mint` and `check` with no registry exit 2 naming `req init`,
+  and write nothing.
+- `req.acc.mint.records_every_id` — every id a `mint` issues has its record after the run.
+- `req.acc.mint.retired_ids_stay_retired` — a criterion number only the registry remembers is
+  never issued again.
+- `req.acc.refuse.unrecorded_id` — a document id the registry does not record: `mint` and
+  `check` exit 2 naming the id and its document, and `mint` writes nothing.
+- `req.acc.refuse.registry_conflict` — a record holding merge-conflict markers: exit 2 naming
+  the id, before anything is written.
+- `req.acc.merge.distinct_ids_merge_cleanly` — two branches minting different ids merge with
+  no git conflict, and the merged tree checks clean.
+- `req.acc.merge.same_id_conflicts` — two branches minting the same id conflict on that id's
+  record, and `req` refuses until the conflict is resolved.
 - `req.acc.refuse.duplicate_id` · `req.acc.refuse.wrong_parent` ·
   `req.acc.refuse.ordered_acceptance_list` · `req.acc.refuse.exempt_without_reason` ·
   `req.acc.refuse.dot_in_prefix` — each exit 2 naming the offending construct and its location.
@@ -170,11 +225,14 @@ Each names its extension point. **Do not build these.**
   own corpus** on `normally`; four "content" rules reduce to token-counting and are defeated by
   wrapping one noun in backticks. Extension point: a separate advisory tool emitting a located
   list, never an exit code.
-- **No monotonicity check and therefore no `init`.** `id-set-regression` plus a derived floor
-  was specified and defeated two ways: the floor **shrinks to agree with a truncated corpus**,
-  and `rm requirements.toon && req init` resets the baseline. Extension point: a version-control
+- **No monotonicity check.** `id-set-regression` plus a derived floor was specified and
+  defeated two ways: the floor **shrinks to agree with a truncated corpus**, and
+  `rm requirements.toon && req init` resets the baseline. Extension point: a version-control
   read, once someone proves it works under a shallow CI checkout — all six workflows in this
-  tree use `actions/checkout@v4` with no `fetch-depth`.
+  tree use `actions/checkout@v4` with no `fetch-depth`. *Amended 2026-11-08 by the operator:*
+  `init` now exists, but it creates the id registry, not a floor. Deleting the registry and
+  re-running `init` still forgets retired ids — the same reset class — and `req` cannot see it
+  without a git read; the deletion is visible in review as a removed `.req/ids/` file.
 - **No suppression beyond `verification: exempt`.** No baseline, no `allow:`, no waiver file, no
   `--update-*`. One channel, and it is the one SFF-08/09 mandate. It reopens exactly one attack
   — the author writes their own pardon — which is unavoidable and cheapest, because the count
@@ -185,15 +243,18 @@ Each names its extension point. **Do not build these.**
   nothing. Extension point: the dangling half is a real compile-time win if someone solves the
   unbound half honestly.
 - **No git reads, no `files(R)`, no change-locality, no commit trailers.**
-- **No rendering, prioritisation, approval workflow, versioning, merging, renumbering, deeper
-  nesting, or reading `../specs/*.SPEC.md`.**
+- **No rendering, prioritisation, approval workflow, versioning, renumbering, deeper nesting,
+  or reading `../specs/*.SPEC.md`.** *Amended 2026-11-08:* merging is in scope only as far as
+  the registry's layout makes git's own merge detect a duplicate id; `req` runs no merge.
 - **No checking.** `req` never reports a binding. That is `trace-audit`'s job, and
   `../binding-contract/skills/binding-audit` does it today.
 
 ## WHAT A GREEN RUN CERTIFIES
 
 Exactly this: **every requirement and criterion in the matched documents has a unique, stable,
-resolvable address, and the committed projection is that set.**
+resolvable address, and the committed projection is that set.** For `check`, also: every id
+the documents declare is recorded in the id registry, and the registry holds no unresolved
+merge conflict.
 
 It does **not** certify that the requirements are good, that they are complete, that anything
 implements them, or that any test covers them. It cannot see a requirement nobody wrote down.

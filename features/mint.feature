@@ -22,6 +22,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       ## The system shall reject an order with no line item
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And "a.req.md" contains "## `req-x-8cda` — The system shall accept a submitted order"
@@ -47,6 +48,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       ## The system shall retain an accepted order for seven years
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And every requirement in "a.req.md" carries an id
@@ -68,6 +70,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       - `req-x-8cda.1` The response carries the assigned order id.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And "a.req.md" is byte-unchanged
@@ -86,6 +89,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       - The response carries the assigned order id.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     And I remember "a.req.md"
     And I run req "mint"
@@ -102,6 +106,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       ## The system shall accept a submitted order
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And stdout contains "a.req.md"
@@ -117,6 +122,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       ## `req-x-8cda` — The system shall accept a submitted order
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And stdout does not contain "req-x-8cda"
@@ -136,6 +142,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       - The response carries the assigned order id.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And "a.req.md" contains "`req-x-8cda.1`"
@@ -156,6 +163,7 @@ Feature: mint — an address for everything that has none, exactly once
       - `req-x-8cda.1` The response carries the assigned order id.
       - An order with no line item is rejected.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And "a.req.md" contains "`req-x-8cda.2`"
@@ -177,6 +185,7 @@ Feature: mint — an address for everything that has none, exactly once
       - `req-x-8cda.3` An order with no line item is rejected.
       - The order is retrievable by its id.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And "a.req.md" contains "`req-x-8cda.4`"
@@ -201,6 +210,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       ## `req-x-8cda` — The system shall retain an accepted order
       """
+    And the id registry records every id in the documents
     When I run req "mint a.req.md"
     Then the exit code is 0
     And "b.req.md" is byte-unchanged
@@ -229,6 +239,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       1. `req-x-q11c.1` A retrieval at day 2555 returns the order unchanged.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 2
     And "a.req.md" is byte-unchanged
@@ -253,6 +264,7 @@ Feature: mint — an address for everything that has none, exactly once
 
       ## The system shall retain an accepted order
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And every requirement in "a.req.md" carries an id

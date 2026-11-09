@@ -29,7 +29,27 @@ fn scratch(name: &str, files: &[(&str, &str)]) -> PathBuf {
         std::fs::create_dir_all(target.parent().expect("a parent")).expect("a directory");
         std::fs::write(&target, text).expect("a file");
     }
+    std::fs::create_dir_all(root.join(crate::fsio::REGISTRY)).expect("the registry");
     root
+}
+
+/// The same, with no registry at all.
+fn uninitialised(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let root: PathBuf = scratch(name, files);
+    std::fs::remove_dir_all(root.join(".req")).expect("no registry");
+    root
+}
+
+/// The names of every record in the registry under `root`.
+fn recorded(root: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(root.join(crate::fsio::REGISTRY))
+        .expect("a registry")
+        .map(|entry: std::io::Result<std::fs::DirEntry>| {
+            entry.expect("an entry").file_name().to_string_lossy().into_owned()
+        })
+        .collect();
+    names.sort();
+    names
 }
 
 /// An invocation of `mode`, with `out` where the mode needs one.
@@ -80,6 +100,8 @@ fn check_reports_agreement_and_drift_without_writing() {
             ),
         ],
     );
+    execute(&agreeing, &invocation(Mode::Init, None, Format::Text), instant())
+        .expect("an init");
     let clean: Outcome = execute(
         &agreeing,
         &invocation(Mode::Check, Some("requirements.toon"), Format::Text),
@@ -103,6 +125,8 @@ fn check_reports_agreement_and_drift_without_writing() {
             ),
         ],
     );
+    execute(&drifting, &invocation(Mode::Init, None, Format::Text), instant())
+        .expect("an init");
     let drift: Outcome = execute(
         &drifting,
         &invocation(Mode::Check, Some("requirements.toon"), Format::Text),
@@ -172,4 +196,79 @@ fn the_json_verdict_names_its_mode_and_exit_code() {
             .expect("a verdict");
     assert!(outcome.stdout.contains("\"mode\":\"mint\""), "{}", outcome.stdout);
     assert!(outcome.stdout.contains("\"exit\":0"), "{}", outcome.stdout);
+}
+
+/// Without a registry, mint and check refuse and write nothing.
+#[test]
+fn mint_and_check_refuse_without_a_registry() {
+    // one: an unminted document, no registry.
+    let text: String = document("## A requirement\n");
+    let root: PathBuf = uninitialised("no-registry", &[("a.req.md", &text)]);
+    let minted: Result<Outcome, Failure> =
+        execute(&root, &invocation(Mode::Mint, None, Format::Text), instant());
+    assert!(matches!(minted, Err(Failure::NoRegistry)));
+    assert_eq!(std::fs::read_to_string(root.join("a.req.md")).ok(), Some(text));
+    assert!(!root.join(".req").exists());
+    // many: check refuses the same way.
+    let checked: Result<Outcome, Failure> = execute(
+        &root,
+        &invocation(Mode::Check, Some("requirements.toon"), Format::Text),
+        instant(),
+    );
+    assert!(matches!(checked, Err(Failure::NoRegistry)));
+}
+
+/// Init creates the registry, records every declared id, and a second init is a no-op.
+#[test]
+fn init_creates_the_registry_and_is_idempotent() {
+    // zero: no documents still creates an empty registry.
+    let empty: PathBuf = uninitialised("init-empty", &[]);
+    execute(&empty, &invocation(Mode::Init, None, Format::Text), instant()).expect("an init");
+    assert_eq!(recorded(&empty).len(), 0);
+    // many: two declared ids are recorded, and the second run records none.
+    let root: PathBuf = uninitialised(
+        "init",
+        &[(
+            "a.req.md",
+            &document("## `req-x-8cda` A\n\n### Acceptance\n\n- `req-x-8cda.1` One.\n"),
+        )],
+    );
+    let first: Outcome =
+        execute(&root, &invocation(Mode::Init, None, Format::Text), instant())
+            .expect("an init");
+    assert!(first.stdout.contains("created, 2 ids recorded"), "{}", first.stdout);
+    assert_eq!(recorded(&root), vec!["req-x-8cda", "req-x-8cda.1"]);
+    let before: String =
+        std::fs::read_to_string(root.join(".req/ids/req-x-8cda")).expect("a record");
+    // one: the second run.
+    let second: Outcome =
+        execute(&root, &invocation(Mode::Init, None, Format::Text), instant())
+            .expect("an init");
+    assert!(second.stdout.contains("already there, 0 ids recorded"), "{}", second.stdout);
+    assert_eq!(
+        std::fs::read_to_string(root.join(".req/ids/req-x-8cda")).ok(),
+        Some(before)
+    );
+}
+
+/// Mint writes one record per id it issued, beside the documents.
+#[test]
+fn mint_records_every_id_it_issues() {
+    // many: a requirement and one criterion.
+    let root: PathBuf = scratch(
+        "mint-records",
+        &[("a.req.md", &document("## A\n\n### Acceptance\n\n- One.\n"))],
+    );
+    let outcome: Outcome =
+        execute(&root, &invocation(Mode::Mint, None, Format::Json), instant())
+            .expect("a mint");
+    let names: Vec<String> = recorded(&root);
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(
+        names
+            .iter()
+            .all(|name: &String| outcome.stdout.contains(name.as_str())),
+        "{}",
+        outcome.stdout
+    );
 }

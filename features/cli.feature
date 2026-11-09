@@ -147,6 +147,7 @@ Feature: the shell — which files are read, and which stream carries what
 
       ## The system shall accept a submitted order
       """
+    And the id registry records every id in the documents
     When I run req "mint --format json"
     Then the exit code is 0
     And stdout has the json field "mode" with value "mint"
@@ -159,6 +160,7 @@ Feature: the shell — which files are read, and which stream carries what
       """
       A note that is not a requirements document.
       """
+    And the id registry records every id in the documents
     When I run req "mint"
     Then the exit code is 0
     And stderr is empty

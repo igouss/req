@@ -192,6 +192,38 @@ pub enum ReqError {
         construct: String,
     },
 
+    /// A registry record holds an unresolved merge: two branches issued the same id.
+    #[error(
+        "the id registry holds an unresolved merge conflict on `{id}`: two branches issued \
+         it. Keep the record of the branch whose construct keeps `{id}`, strip the id from the \
+         other construct, and run `req mint` to give that one a fresh id"
+    )]
+    RegistryConflict {
+        /// The id both branches issued.
+        id: String,
+    },
+
+    /// A registry record that does not record the id it is named by.
+    #[error("the id registry record `{record}` is malformed: {reason}")]
+    MalformedRecord {
+        /// The record's file name.
+        record: String,
+        /// What is wrong with it.
+        reason: String,
+    },
+
+    /// A document declares an id the registry does not hold.
+    #[error(
+        "{path}: `{id}` is not in the id registry. If a merge lost its record, restore the \
+         record; if the id was written by hand, run `req init` to record it"
+    )]
+    Unrecorded {
+        /// The id.
+        id: String,
+        /// The document that declares it.
+        path: String,
+    },
+
     /// `hashid` could not mint. The ladder ran out rather than hand back a taken id.
     #[error("no id could be minted: {0}")]
     IdSpace(#[from] IdError),

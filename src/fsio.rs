@@ -28,6 +28,35 @@ pub fn read_all(root: &Path, paths: &[PathBuf]) -> io::Result<Vec<(PathBuf, Stri
         .collect()
 }
 
+/// The id registry, relative to the invocation directory. Fixed, for the reason there is no
+/// `--root`: which registry a run consulted must have one answer.
+pub const REGISTRY: &str = ".req/ids";
+
+/// Every record file in the registry under `root`, by name, or `None` when there is no
+/// registry. A name starting with `.` is tooling (`.gitkeep`, an editor's swap file), not a
+/// record.
+///
+/// # Errors
+///
+/// Whatever the filesystem says about a registry it cannot list or a record it cannot read.
+pub fn read_registry(root: &Path) -> io::Result<Option<Vec<(String, String)>>> {
+    let directory: PathBuf = root.join(REGISTRY);
+    if !directory.is_dir() {
+        return Ok(None);
+    }
+    let mut records: Vec<(String, String)> = Vec::new();
+    for entry in fs::read_dir(&directory)? {
+        let entry: fs::DirEntry = entry?;
+        let name: String = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || name.ends_with(PENDING) {
+            continue;
+        }
+        records.push((name, fs::read_to_string(entry.path())?));
+    }
+    records.sort();
+    Ok(Some(records))
+}
+
 /// Write `bytes` to `path`, through a sibling temporary.
 ///
 /// # Errors
@@ -65,7 +94,7 @@ mod tests {
         reason = "test code — a terse panic on a broken invariant beats Result plumbing"
     )]
 
-    use super::{read_all, write, write_all};
+    use super::{read_all, read_registry, write, write_all, REGISTRY};
     use std::path::{Path, PathBuf};
 
     /// A scratch directory of this test's own.
@@ -149,5 +178,30 @@ mod tests {
             std::fs::read_to_string(root.join("b.req.md")).ok(),
             Some("second".to_owned())
         );
+    }
+
+    /// The registry is absent, or it is every record in it — never a dotfile or a write that
+    /// was still pending.
+    #[test]
+    fn the_registry_is_its_records_and_nothing_else() {
+        // zero: no registry directory at all.
+        let root: PathBuf = scratch("registry");
+        assert_eq!(read_registry(&root).ok(), Some(None));
+        // one: a dotfile alone is an empty registry.
+        let registry: PathBuf = root.join(REGISTRY);
+        std::fs::create_dir_all(&registry).expect("the registry");
+        std::fs::write(registry.join(".gitkeep"), "").expect("a dotfile");
+        assert_eq!(read_registry(&root).ok(), Some(Some(Vec::new())));
+        // many: two records beside a pending write, in name order.
+        std::fs::write(registry.join("req-x-q11c"), "id: req-x-q11c\n").expect("a record");
+        std::fs::write(registry.join("req-x-8cda"), "id: req-x-8cda\n").expect("a record");
+        std::fs::write(registry.join("req-x-zzzz.req-pending"), "half").expect("a pending write");
+        let names: Vec<String> = read_registry(&root)
+            .expect("a listing")
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, _): (String, String)| name)
+            .collect();
+        assert_eq!(names, vec!["req-x-8cda".to_owned(), "req-x-q11c".to_owned()]);
     }
 }

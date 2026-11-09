@@ -23,6 +23,21 @@ Measured across `~/code/tools`: **~41 acceptance obligations, 7 addressable.** W
 existed the author cited 7 of 7 by hand with no tool; where they did not, 0 of ~34 — because
 nothing can cite what has no name. This tool supplies the names.
 
+## Using it from agent workspaces
+
+```sh
+req init      # once per project: creates .req/ids/ and records every existing id; commit it
+req mint      # in any branch or worktree: issues ids and writes one record per id
+req check --out requirements.toon   # in CI on main
+```
+
+`.req/ids/` is the id registry: one file per id ever issued. Commit it with the documents.
+Branches that mint different ids merge without conflicts. Branches that mint the same id
+conflict on that id's record. `req mint` and `req check` refuse to run while a record holds
+conflict markers, or while a document carries an id the registry lacks, so a duplicate is fixed
+before anything else is minted on top of it. Why one file per id:
+[`docs/adr/0001-persisted-id-registry.md`](docs/adr/0001-persisted-id-registry.md).
+
 ## What a green run certifies
 
 Every requirement and criterion in the matched documents has a unique, stable, resolvable
