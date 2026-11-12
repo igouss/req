@@ -23,9 +23,9 @@ members = ["req-core"]
 default-members = [".", "req-core"]
 
 [workspace.dependencies]
-# The id crate. A path dependency because both live in this tree; an id is not recomputable
+# The id crate, from its public repository; an id is not recomputable
 # from its text, so this is the one component that must not be reimplemented.
-hashid = { version = "0.1.0", path = "../hashid/crates/hashid" }
+hashid = { version = "0.1.0", git = "https://github.com/igouss/hashid" }
 
 # Markdown parsing. Spike A1 confirmed `into_offset_iter` yields byte ranges precise enough
 # to splice an id into a heading or a list item without re-serialising the document, which

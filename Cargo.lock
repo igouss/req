@@ -564,6 +564,7 @@ dependencies = [
 [[package]]
 name = "hashid"
 version = "0.1.0"
+source = "git+https://github.com/igouss/hashid#7d6def208a8d647575fb07254746eb63800c048b"
 dependencies = [
  "chrono",
  "sha2",
