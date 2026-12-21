@@ -23,12 +23,12 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[1]{id,requirement}:
-        req-x-8cda.1,req-x-8cda
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[1]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
     And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
@@ -53,12 +53,12 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[1]{id,requirement}:
-        req-x-8cda.9,req-x-8cda
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[1]{id,requirement,digest}:
+        req-x-8cda.9,req-x-8cda,3084fe1e7c61adb0
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
     And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
@@ -84,13 +84,13 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[2]{id,requirement}:
-        req-x-8cda.7,req-x-8cda
-        req-x-8cda.8,req-x-8cda
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.7,req-x-8cda,59d7322eb7ca520b
+        req-x-8cda.8,req-x-8cda,eb2b6d309d5e6781
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
     And the id registry records every id in the documents
     When I run req "check --out requirements.toon"
@@ -126,11 +126,11 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-9zzz,test
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-9zzz,test,0f25d78a896a27fa
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
     And the id registry records every id in the documents
     When I run req "check --out requirements.toon --format json"
@@ -138,3 +138,35 @@ Feature: check — the committed projection is compared, never repaired
     And stdout has the json field "mode" with value "check"
     And stdout has the json number "exit" with value 1
     And stderr contains "req-x-9zzz"
+
+  @req.acc.check.detects_reworded_statement
+  Scenario: A criterion reworded after the projection was committed is a finding
+    Given a document "a.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept a submitted order
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries the assigned order id.
+      - `req-x-8cda.2` An order with no line item is accepted.
+      """
+    And a file "requirements.toon" containing:
+      """
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+        req-x-8cda.2,req-x-8cda,43d22c7dcb927214
+      criteria_exempt[0]{id,requirement,digest,reason}:
+      """
+    And the id registry records every id in the documents
+    When I run req "check --out requirements.toon"
+    Then the exit code is 1
+    And stderr contains "-  req-x-8cda.2,req-x-8cda,43d22c7dcb927214"
+    And stderr contains "+  req-x-8cda.2,req-x-8cda,d106ee24be0bc86d"
+    And "requirements.toon" is byte-unchanged

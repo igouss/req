@@ -8,11 +8,17 @@
 //! A criterion is exempt exactly when its requirement is: the exemption is a property of the
 //! obligation, and a criterion cannot be excused on its own.
 //!
+//! Every row carries the digest of its own statement. The id says which obligation the row
+//! is; the digest says which wording of it the documents hold.
+//!
 //! Ledger: R25, R26, R27, R29, R45.
 
 use hashid::Id;
 
-use crate::document::{CriterionSlot, Document, MintedRequirement, RequirementSlot};
+use crate::digest::Digest;
+use crate::document::{
+    CriterionSlot, Document, MintedCriterion, MintedRequirement, RequirementSlot,
+};
 use crate::error::ReqError;
 
 /// One row of the `requirements` table.
@@ -22,6 +28,8 @@ pub(crate) struct RequirementRow {
     pub(crate) id: Id,
     /// `test` or `exempt`.
     pub(crate) verification: &'static str,
+    /// The digest of what it says.
+    pub(crate) digest: Digest,
 }
 
 /// One row of the `criteria` table.
@@ -31,6 +39,8 @@ pub(crate) struct CriterionRow {
     pub(crate) id: Id,
     /// The requirement it belongs to.
     pub(crate) requirement: Id,
+    /// The digest of what it says.
+    pub(crate) digest: Digest,
 }
 
 /// One row of the `criteria_exempt` table.
@@ -40,6 +50,8 @@ pub(crate) struct ExemptRow {
     pub(crate) id: Id,
     /// The requirement it belongs to.
     pub(crate) requirement: Id,
+    /// The digest of what it says.
+    pub(crate) digest: Digest,
     /// Why that requirement is out of the required set.
     pub(crate) reason: String,
 }
@@ -55,10 +67,10 @@ pub(crate) struct Projection {
     pub(crate) criteria_exempt: Vec<ExemptRow>,
 }
 
-/// The id of an addressed criterion, or the refusal an unaddressed one earns.
-fn criterion_id(slot: &CriterionSlot, path: &str) -> Result<Id, ReqError> {
+/// An addressed criterion, or the refusal an unaddressed one earns.
+fn addressed<'slot>(slot: &'slot CriterionSlot, path: &str) -> Result<&'slot MintedCriterion, ReqError> {
     match *slot {
-        CriterionSlot::Minted(ref minted) => Ok(minted.id().clone()),
+        CriterionSlot::Minted(ref minted) => Ok(minted),
         CriterionSlot::Unminted(ref unminted) => Err(ReqError::NotAddressed {
             path: path.to_owned(),
             construct: unminted.text().to_owned(),
@@ -84,17 +96,22 @@ fn absorb(
     projection.requirements.push(RequirementRow {
         id: minted.id().clone(),
         verification: minted.verification().word(),
+        digest: Digest::of(minted.statement()),
     });
-    for criterion in minted.criteria() {
-        let id: Id = criterion_id(criterion, path)?;
+    for slot in minted.criteria() {
+        let criterion: &MintedCriterion = addressed(slot, path)?;
+        let id: Id = criterion.id().clone();
+        let digest: Digest = Digest::of(criterion.statement());
         match minted.verification().reason() {
             None => projection.criteria.push(CriterionRow {
                 id,
                 requirement: minted.id().clone(),
+                digest,
             }),
             Some(reason) => projection.criteria_exempt.push(ExemptRow {
                 id,
                 requirement: minted.id().clone(),
+                digest,
                 reason: reason.to_owned(),
             }),
         }

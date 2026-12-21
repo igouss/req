@@ -38,6 +38,16 @@ conflict markers, or while a document carries an id the registry lacks, so a dup
 before anything else is minted on top of it. Why one file per id:
 [`docs/adr/0001-persisted-id-registry.md`](docs/adr/0001-persisted-id-registry.md).
 
+## The statement digest
+
+Each row of the projection ends its tokens with a `digest`: sixteen hex characters that follow
+what the requirement or criterion says. Reword a statement and its digest moves; re-wrap it or
+rewrite the elaboration and nothing moves. An id is stable by construction, so without the
+digest a criterion edited to mean the opposite kept its id, kept its tests, and stayed green.
+`req` only writes the digest. `req check` reports a reworded statement as ordinary drift, and
+the changed token is then in the review. The rule is in [`SPEC.md`](SPEC.md); the reasons are in
+[`docs/adr/0002-statement-digest.md`](docs/adr/0002-statement-digest.md).
+
 ## What a green run certifies
 
 Every requirement and criterion in the matched documents has a unique, stable, resolvable

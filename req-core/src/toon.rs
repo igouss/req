@@ -12,7 +12,7 @@ use crate::projection::{CriterionRow, ExemptRow, Projection, RequirementRow};
 
 /// The projection format this emitter writes. A reader that does not know this value must
 /// refuse the file rather than guess at it.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 /// The indent every table row carries.
 const ROW: &str = "  ";
 
@@ -39,21 +39,29 @@ fn table<Row>(name: &str, fields: &str, rows: &[Row], line: impl Fn(&Row) -> Str
 pub(crate) fn emit(projection: &Projection) -> Vec<u8> {
     let requirements: String = table(
         "requirements",
-        "id,verification",
+        "id,verification,digest",
         &projection.requirements,
-        |row: &RequirementRow| format!("{},{}", row.id, row.verification),
+        |row: &RequirementRow| format!("{},{},{}", row.id, row.verification, row.digest),
     );
     let criteria: String = table(
         "criteria",
-        "id,requirement",
+        "id,requirement,digest",
         &projection.criteria,
-        |row: &CriterionRow| format!("{},{}", row.id, row.requirement),
+        |row: &CriterionRow| format!("{},{},{}", row.id, row.requirement, row.digest),
     );
     let exempt: String = table(
         "criteria_exempt",
-        "id,requirement,reason",
+        "id,requirement,digest,reason",
         &projection.criteria_exempt,
-        |row: &ExemptRow| format!("{},{},{}", row.id, row.requirement, quoted(&row.reason)),
+        |row: &ExemptRow| {
+            format!(
+                "{},{},{},{}",
+                row.id,
+                row.requirement,
+                row.digest,
+                quoted(&row.reason)
+            )
+        },
     );
     format!("format: {FORMAT}\n{requirements}{criteria}{exempt}").into_bytes()
 }
@@ -90,17 +98,17 @@ mod tests {
         // zero: nothing at all still writes three empty tables.
         assert_eq!(
             toon("# A title\n"),
-            "format: 1\nrequirements[0]{id,verification}:\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n"
+            "format: 2\nrequirements[0]{id,verification,digest}:\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n"
         );
         // one: a single requirement row.
         assert_eq!(
             toon("## `req-x-8cda` A requirement\n"),
-            "format: 1\nrequirements[1]{id,verification}:\n  req-x-8cda,test\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n"
+            "format: 2\nrequirements[1]{id,verification,digest}:\n  req-x-8cda,test,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n"
         );
         // many: two criteria under it, counted as two.
         assert_eq!(
             toon("## `req-x-8cda` A requirement\n\n### Acceptance\n\n- `req-x-8cda.1` One.\n- `req-x-8cda.2` Two.\n"),
-            "format: 1\nrequirements[1]{id,verification}:\n  req-x-8cda,test\ncriteria[2]{id,requirement}:\n  req-x-8cda.1,req-x-8cda\n  req-x-8cda.2,req-x-8cda\ncriteria_exempt[0]{id,requirement,reason}:\n"
+            "format: 2\nrequirements[1]{id,verification,digest}:\n  req-x-8cda,test,b277e79ed07d8137\ncriteria[2]{id,requirement,digest}:\n  req-x-8cda.1,req-x-8cda,70277bfc409b5021\n  req-x-8cda.2,req-x-8cda,1eb32d1ee4458814\ncriteria_exempt[0]{id,requirement,digest,reason}:\n"
         );
     }
 
@@ -112,7 +120,7 @@ mod tests {
         assert!(toon(
             "## `req-x-q11c` A requirement\nverification: exempt\nverification-reason: audited\n\n### Acceptance\n\n- `req-x-q11c.1` One.\n"
         )
-        .contains("req-x-q11c.1,req-x-q11c,\"audited\""));
+        .contains("req-x-q11c.1,req-x-q11c,70277bfc409b5021,\"audited\""));
     }
 
     /// R28 — an inner quote is doubled, not escaped, and a comma needs no special handling

@@ -20,6 +20,8 @@ pulldown-cmark = { workspace = true }
 # The type only. `Utc::now()` belongs to the shell, so the "clock" feature is not enabled here.
 chrono = { workspace = true }
 thiserror = { workspace = true }
+# Pure arithmetic over bytes: the digest of a statement is a function of its text alone.
+sha2 = { workspace = true }
 
 [dev-dependencies]
 proptest = "1.10"

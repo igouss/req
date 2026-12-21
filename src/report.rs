@@ -150,8 +150,8 @@ mod tests {
     fn a_diff_names_the_line_that_moved_on_both_sides() {
         // one: a single differing row.
         let rendered: String = diff(
-            b"format: 1\n  req-x-8cda.9,req-x-8cda\n",
-            b"format: 1\n  req-x-8cda.1,req-x-8cda\n",
+            b"format: 2\n  req-x-8cda.9,req-x-8cda\n",
+            b"format: 2\n  req-x-8cda.1,req-x-8cda\n",
             Path::new("requirements.toon"),
         );
         assert!(rendered.contains("req-x-8cda.9"), "{rendered}");

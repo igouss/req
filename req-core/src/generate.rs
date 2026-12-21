@@ -70,7 +70,7 @@ mod tests {
         // zero: no document at all.
         assert_eq!(
             projection(Vec::new()),
-            "format: 1\nrequirements[0]{id,verification}:\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n"
+            "format: 2\nrequirements[0]{id,verification,digest}:\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n"
         );
         // one: a single document contributes its rows.
         assert!(projection(vec![doc("a.req.md", "## `req-x-8cda` A requirement\n")])
@@ -80,7 +80,7 @@ mod tests {
             doc("b.req.md", "## `req-x-zzz9` Second\n"),
             doc("a.req.md", "## `req-x-aaa1` First\n"),
         ]);
-        assert!(both.contains("requirements[2]{id,verification}:\n  req-x-aaa1,test\n  req-x-zzz9,test\n"));
+        assert!(both.contains("requirements[2]{id,verification,digest}:\n  req-x-aaa1,test,a151ceb1711aad52\n  req-x-zzz9,test,8b88a85089561b79\n"));
     }
 
     /// R20 — an unmatched document is never projected: the glob decides what is written out,

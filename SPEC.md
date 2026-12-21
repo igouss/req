@@ -85,6 +85,11 @@ must parse it and produce `fixtures/requirements.toon` byte-for-byte.
   - `verification-reason:` — **required and non-empty** when `verification: exempt`; forbidden
     otherwise.
 - **Prose** between the attributes and `### Acceptance` is elaboration. It is never projected.
+- **A statement** is what a requirement or a criterion says: the plain text of the `##`
+  heading, or of the acceptance item, after its id. Plain text is the text runs with the
+  markup dropped — emphasis markers, the backticks of a code span, the target of a link. An
+  item's statement is everything written inside the item, a nested list included. The
+  projection carries a digest of each statement and never the statement.
 - **`### Acceptance`** opens an unordered list. Each item's first inline element is a code span
   holding the criterion's **full absolute id** — parent id plus one child segment. Relative
   markers are forbidden: the cited string must be literally present in the source, greppable.
@@ -114,18 +119,25 @@ Use the `hashid` crate at `../hashid` (already built; read its README and featur
 TOON. `fixtures/requirements.toon` is normative.
 
 ```
-format: 1
-requirements[2]{id,verification}:
-  req-order-8cda,test
-  req-order-q11c,exempt
-criteria[2]{id,requirement}:
-  req-order-8cda.1,req-order-8cda
-  req-order-8cda.2,req-order-8cda
-criteria_exempt[1]{id,requirement,reason}:
-  req-order-q11c.1,req-order-q11c,"asserted by the quarterly retention audit; no test can wait seven years"
+format: 2
+requirements[2]{id,verification,digest}:
+  req-order-8cda,test,f57d4fa9a8eed582
+  req-order-q11c,exempt,7a146bf033bbecf5
+criteria[2]{id,requirement,digest}:
+  req-order-8cda.1,req-order-8cda,f4d0fbd0769c0b12
+  req-order-8cda.2,req-order-8cda,3cae1a23af45c57c
+criteria_exempt[1]{id,requirement,digest,reason}:
+  req-order-q11c.1,req-order-q11c,70d93a7b2e1b310a,"asserted by the quarterly retention audit; no test can wait seven years"
 ```
 
-- `format: 1` is the first line. A consumer reading an unrecognised value must refuse.
+- `format: 2` is the first line. A consumer reading an unrecognised value must refuse.
+  Format 1 was the same three tables with no `digest` column.
+- **`digest` is the fingerprint of the row's statement.** Collapse every run of whitespace in
+  the statement to one space, trim both ends, take SHA-256 of the UTF-8 bytes, and write the
+  first eight bytes as sixteen lowercase hex characters. A reworded statement moves its own
+  digest and no other byte; re-wrapping it, marking a word for emphasis, or rewriting the
+  elaboration moves nothing. The id says *which* obligation; the digest says *which wording*
+  of it a reader last saw. See `docs/adr/0002-statement-digest.md`.
 - **Row order is derived from the ids alone**, ascending by `hashid`'s ordering
   (prefix, then hash, then child path numerically — so `.2` precedes `.10`). Never document
   order. An implementation must produce the order from a sort, not from the parse.
@@ -133,10 +145,14 @@ criteria_exempt[1]{id,requirement,reason}:
 - **`criteria` holds the required set. `criteria_exempt` holds declared-but-not-required.** A
   criterion is exempt iff its requirement is. Both tables are always emitted, `[0]` when empty.
 - **Quoting is positional, not conditional.** `reason` is free text and is **always** quoted
-  with `"`, inner `"` doubled, newlines rejected at parse. Every other field is a token (an id
-  or a closed-set word) and is **never** quoted. This removes any dependence on a
+  with `"`, inner `"` doubled, newlines rejected at parse. Every other field is a token (an id,
+  a closed-set word or a digest) and is **never** quoted. `reason` is the last field of its
+  row, so every field before it can be split on `,`. This removes any dependence on a
   minimal-quoting rule an implementation would have to infer.
-- No timestamps, no paths, no titles, no counts. Nothing that changes when prose changes.
+- No timestamps, no paths, no titles, no counts. Nothing that changes when elaboration
+  changes. *Amended 2026-12-21 by the operator:* this line read "when prose changes". A
+  statement is prose too, and a projection blind to it stayed green when a criterion was
+  edited to mean the opposite. The digest is the one thing that follows a statement.
 
 ## EXIT CODES
 
@@ -183,9 +199,16 @@ Addressable, because this document is the thing it is specifying.
 - `req.acc.generate.reason_is_always_quoted` — a reason with no special character is still
   quoted; one containing a comma and a `"` round-trips with the `"` doubled.
 - `req.acc.generate.empty_tables_are_emitted` — a document with no exempt requirement still
-  emits `criteria_exempt[0]{id,requirement,reason}:`.
+  emits `criteria_exempt[0]{id,requirement,digest,reason}:`.
+- `req.acc.generate.digest_follows_the_statement` — two documents that differ in the wording
+  of one requirement or one criterion produce projections that differ in that row's digest
+  and in no other byte.
+- `req.acc.generate.digest_ignores_layout` — re-wrapping a statement, marking a word in it
+  for emphasis, or rewriting the elaboration produces an identical projection.
 - `req.acc.check.detects_drift` — mutating one id in the committed projection exits 1 with a
   diff naming it.
+- `req.acc.check.detects_reworded_statement` — a criterion reworded after the projection was
+  committed exits 1 with a diff showing its id with the old digest and the new one.
 - `req.acc.check.missing_projection_is_error` — exit 2, never a silent first run.
 - `req.acc.init.creates_registry` — `init` in a workspace with no registry creates
   `.req/ids/` and records every id the documents declare, editing no document.
@@ -243,8 +266,13 @@ Each names its extension point. **Do not build these.**
   nothing. Extension point: the dangling half is a real compile-time win if someone solves the
   unbound half honestly.
 - **No git reads, no `files(R)`, no change-locality, no commit trailers.**
+- **No gate on a digest, and no record of a reviewed one.** `req` writes the digest and
+  compares bytes; it keeps no list of accepted digests and no `--update`. A reworded
+  statement is ordinary drift: regenerate, commit, and the changed token is in the review.
+  Deciding that a binding is suspect because its digest moved is `../binding-contract`'s job.
 - **No rendering, prioritisation, approval workflow, versioning, renumbering, deeper nesting,
-  or reading `../specs/*.SPEC.md`.** *Amended 2026-11-08:* merging is in scope only as far as
+  or reading `../specs/*.SPEC.md`.** *Amended 2026-12-21:* the statement digest is not a
+  version. Nothing counts revisions, and an id never carries one. *Amended 2026-11-08:* merging is in scope only as far as
   the registry's layout makes git's own merge detect a duplicate id; `req` runs no merge.
 - **No checking.** `req` never reports a binding. That is `trace-audit`'s job, and
   `../binding-contract/skills/binding-audit` does it today.
@@ -259,3 +287,7 @@ merge conflict.
 It does **not** certify that the requirements are good, that they are complete, that anything
 implements them, or that any test covers them. It cannot see a requirement nobody wrote down.
 Say all of that in the README, in those words.
+
+The digest adds one fact and no judgement: the committed projection names the wording of each
+statement as it stands in the documents. It says that a statement changed. It does not say
+whether the change matters, or whether the tests that cite the id still hold.

@@ -1,9 +1,9 @@
-format: 1
-requirements[2]{id,verification}:
-  req-order-8cda,test
-  req-order-q11c,exempt
-criteria[2]{id,requirement}:
-  req-order-8cda.1,req-order-8cda
-  req-order-8cda.2,req-order-8cda
-criteria_exempt[1]{id,requirement,reason}:
-  req-order-q11c.1,req-order-q11c,"asserted by the quarterly retention audit; no test can wait seven years"
+format: 2
+requirements[2]{id,verification,digest}:
+  req-order-8cda,test,f57d4fa9a8eed582
+  req-order-q11c,exempt,7a146bf033bbecf5
+criteria[2]{id,requirement,digest}:
+  req-order-8cda.1,req-order-8cda,f4d0fbd0769c0b12
+  req-order-8cda.2,req-order-8cda,3cae1a23af45c57c
+criteria_exempt[1]{id,requirement,digest,reason}:
+  req-order-q11c.1,req-order-q11c,70d93a7b2e1b310a,"asserted by the quarterly retention audit; no test can wait seven years"

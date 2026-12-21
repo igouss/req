@@ -96,7 +96,7 @@ fn check_reports_agreement_and_drift_without_writing() {
             ("a.req.md", &document("## `req-x-8cda` A requirement\n")),
             (
                 "requirements.toon",
-                "format: 1\nrequirements[1]{id,verification}:\n  req-x-8cda,test\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n",
+                "format: 2\nrequirements[1]{id,verification,digest}:\n  req-x-8cda,test,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n",
             ),
         ],
     );
@@ -121,7 +121,7 @@ fn check_reports_agreement_and_drift_without_writing() {
             ("a.req.md", &document("## `req-x-8cda` A requirement\n")),
             (
                 "requirements.toon",
-                "format: 1\nrequirements[1]{id,verification}:\n  req-x-9zzz,test\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n",
+                "format: 2\nrequirements[1]{id,verification,digest}:\n  req-x-9zzz,test,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n",
             ),
         ],
     );

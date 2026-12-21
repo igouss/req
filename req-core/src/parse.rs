@@ -28,6 +28,8 @@ struct Pending {
     id: Option<Id>,
     /// The heading's plain text.
     title: String,
+    /// What the heading says: its plain text after the id, or all of it when there is none.
+    statement: String,
     /// Where the heading's text begins.
     at: usize,
     /// How it is verified.
@@ -43,6 +45,18 @@ fn id_of(text: &str, path: &str) -> Result<Id, ReqError> {
         text: text.to_owned(),
         reason: error.to_string(),
     })
+}
+
+/// What a heading or an item says: its plain text past the code span that addresses it.
+///
+/// The outline unwraps code spans into the text, so an addressed construct's text begins with
+/// its own id. The statement is everything after it; the id is the address, not the claim.
+fn statement_of<'text>(first: &FirstInline, text: &'text str) -> &'text str {
+    first
+        .code
+        .as_deref()
+        .and_then(|span: &str| text.get(span.len()..))
+        .unwrap_or(text)
 }
 
 /// Read a requirement heading into a [`Pending`].
@@ -73,6 +87,7 @@ fn open_requirement(
     Ok(Pending {
         id,
         title: text.to_owned(),
+        statement: statement_of(first, text).to_owned(),
         at: first.at,
         verification,
         criteria: Vec::new(),
@@ -126,7 +141,10 @@ fn add_criterion(
     }
     requirement
         .criteria
-        .push(CriterionSlot::Minted(MintedCriterion::new(id)));
+        .push(CriterionSlot::Minted(MintedCriterion::new(
+            id,
+            statement_of(first, text),
+        )));
     Ok(())
 }
 
@@ -138,6 +156,7 @@ fn close_requirement(pending: Pending) -> RequirementSlot {
     if let Some(id) = pending.id {
         return RequirementSlot::Minted(MintedRequirement::new(
             id,
+            pending.statement,
             pending.verification,
             pending.criteria,
         ));

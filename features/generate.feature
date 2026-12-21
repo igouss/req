@@ -1,8 +1,10 @@
-Feature: generate — the projection is a function of the ids alone
+Feature: generate — the projection is a function of the ids and what each one says
 
   `req generate [<glob>] --out <path>` writes the TOON projection. Nothing in it
-  moves when prose moves: the rows are sorted by id, the counts are the row counts,
-  and `reason` is quoted because of where it sits, not because of what it holds.
+  moves when elaboration moves: the rows are sorted by id, the counts are the row
+  counts, and `reason` is quoted because of where it sits, not because of what it
+  holds. Each row carries a digest of its own statement, so a reworded requirement
+  or criterion moves exactly one token.
 
   Ledger: R4 R7 R14 R24 R25 R26 R27 R28 R29 R43 R44 R45 R46 R47
 
@@ -66,14 +68,14 @@ Feature: generate — the projection is a function of the ids alone
     And "first.toon" is byte-identical to "second.toon"
     And "first.toon" is:
       """
-      format: 1
-      requirements[2]{id,verification}:
-        req-x-aaa1,test
-        req-x-zzz9,test
-      criteria[2]{id,requirement}:
-        req-x-aaa1.1,req-x-aaa1
-        req-x-zzz9.1,req-x-zzz9
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[2]{id,verification,digest}:
+        req-x-aaa1,test,f57d4fa9a8eed582
+        req-x-zzz9,test,67d43ba315915a7b
+      criteria[2]{id,requirement,digest}:
+        req-x-aaa1.1,req-x-aaa1,f4d0fbd0769c0b12
+        req-x-zzz9.1,req-x-zzz9,70d93a7b2e1b310a
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R25 @R45 @req.acc.generate.order_is_derived
@@ -95,13 +97,13 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[2]{id,requirement}:
-        req-x-8cda.2,req-x-8cda
-        req-x-8cda.10,req-x-8cda
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.2,req-x-8cda,43d22c7dcb927214
+        req-x-8cda.10,req-x-8cda,b15574a19e4dc9a2
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R24 @R26 @R27 @R47 @req.acc.generate.empty_tables_are_emitted
@@ -121,10 +123,10 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[0]{id,verification}:
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[0]{id,verification,digest}:
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R24 @R26 @R27 @R47 @req.acc.generate.empty_tables_are_emitted
@@ -141,11 +143,11 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R26 @R27 @R47 @req.acc.generate.empty_tables_are_emitted
@@ -166,12 +168,12 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[1]{id,requirement}:
-        req-x-8cda.1,req-x-8cda
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[1]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R26 @R27
@@ -202,16 +204,16 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[2]{id,verification}:
-        req-x-8cda,test
-        req-x-q11c,exempt
-      criteria[2]{id,requirement}:
-        req-x-8cda.1,req-x-8cda
-        req-x-8cda.2,req-x-8cda
-      criteria_exempt[2]{id,requirement,reason}:
-        req-x-q11c.1,req-x-q11c,"asserted by the quarterly retention audit"
-        req-x-q11c.2,req-x-q11c,"asserted by the quarterly retention audit"
+      format: 2
+      requirements[2]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+        req-x-q11c,exempt,7a146bf033bbecf5
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+        req-x-8cda.2,req-x-8cda,43d22c7dcb927214
+      criteria_exempt[2]{id,requirement,digest,reason}:
+        req-x-q11c.1,req-x-q11c,70d93a7b2e1b310a,"asserted by the quarterly retention audit"
+        req-x-q11c.2,req-x-q11c,6b7b3425e65cf289,"asserted by the quarterly retention audit"
       """
 
   @R28 @R46 @req.acc.generate.reason_is_always_quoted
@@ -234,12 +236,12 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-q11c,exempt
-      criteria[0]{id,requirement}:
-      criteria_exempt[1]{id,requirement,reason}:
-        req-x-q11c.1,req-x-q11c,"no test can wait seven years"
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-q11c,exempt,7a146bf033bbecf5
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[1]{id,requirement,digest,reason}:
+        req-x-q11c.1,req-x-q11c,70d93a7b2e1b310a,"no test can wait seven years"
       """
 
   @R28 @R46 @req.acc.generate.reason_is_always_quoted
@@ -262,16 +264,16 @@ Feature: generate — the projection is a function of the ids alone
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-q11c,exempt
-      criteria[0]{id,requirement}:
-      criteria_exempt[1]{id,requirement,reason}:
-        req-x-q11c.1,req-x-q11c,"asserted by the ""quarterly"" audit, not by a test"
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-q11c,exempt,7a146bf033bbecf5
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[1]{id,requirement,digest,reason}:
+        req-x-q11c.1,req-x-q11c,70d93a7b2e1b310a,"asserted by the ""quarterly"" audit, not by a test"
       """
 
-  @R14 @R29 @req.acc.generate.is_byte_stable
-  Scenario: Changing prose changes nothing in the projection
+  @R14 @R29 @req.acc.generate.is_byte_stable @req.acc.generate.digest_ignores_layout
+  Scenario: Changing elaboration changes nothing in the projection
     Given a document "one.req.md" containing:
       """
       ---
@@ -304,6 +306,144 @@ Feature: generate — the projection is a function of the ids alone
       ### Acceptance
 
       - `req-x-8cda.1` The response carries the assigned order id.
+      """
+    When I run req "generate one.req.md --out first.toon"
+    And I run req "generate two.req.md --out second.toon"
+    Then the exit code is 0
+    And "first.toon" is byte-identical to "second.toon"
+
+  @req.acc.generate.digest_follows_the_statement
+  Scenario: A reworded criterion moves its own digest and nothing else
+    Given a document "one.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept a submitted order
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries the assigned order id.
+      - `req-x-8cda.2` An order with no line item is rejected.
+      """
+    And a document "two.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept a submitted order
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries the assigned order id.
+      - `req-x-8cda.2` An order with no line item is accepted.
+      """
+    When I run req "generate one.req.md --out first.toon"
+    And I run req "generate two.req.md --out second.toon"
+    Then the exit code is 0
+    And "first.toon" is:
+      """
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+        req-x-8cda.2,req-x-8cda,43d22c7dcb927214
+      criteria_exempt[0]{id,requirement,digest,reason}:
+      """
+    And "second.toon" is:
+      """
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+        req-x-8cda.2,req-x-8cda,d106ee24be0bc86d
+      criteria_exempt[0]{id,requirement,digest,reason}:
+      """
+
+  @req.acc.generate.digest_follows_the_statement
+  Scenario: A reworded requirement moves its own digest and leaves its criteria alone
+    Given a document "one.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept a submitted order
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries the assigned order id.
+      - `req-x-8cda.2` An order with no line item is rejected.
+      """
+    And a document "two.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept a submitted order within one second
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries the assigned order id.
+      - `req-x-8cda.2` An order with no line item is rejected.
+      """
+    When I run req "generate one.req.md --out first.toon"
+    And I run req "generate two.req.md --out second.toon"
+    Then the exit code is 0
+    And "first.toon" is:
+      """
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+        req-x-8cda.2,req-x-8cda,43d22c7dcb927214
+      criteria_exempt[0]{id,requirement,digest,reason}:
+      """
+    And "second.toon" is:
+      """
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,959c883bbf33b3cd
+      criteria[2]{id,requirement,digest}:
+        req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
+        req-x-8cda.2,req-x-8cda,43d22c7dcb927214
+      criteria_exempt[0]{id,requirement,digest,reason}:
+      """
+
+  @req.acc.generate.digest_ignores_layout
+  Scenario: Re-wrapping a statement and marking a word for emphasis moves nothing
+    Given a document "one.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept a submitted order
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries the assigned order id.
+      - `req-x-8cda.2` An order with no line item is rejected.
+      """
+    And a document "two.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda`   —  The system shall accept a *submitted* order
+
+      ### Acceptance
+
+      - `req-x-8cda.1` The response carries
+        the **assigned** order id.
+      - `req-x-8cda.2` An order with no line item is `rejected`.
       """
     When I run req "generate one.req.md --out first.toon"
     And I run req "generate two.req.md --out second.toon"

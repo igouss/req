@@ -188,8 +188,8 @@ fn every_acceptance_id_is_cited_by_a_test() {
     let declared: BTreeSet<String> = declared_acceptance_ids();
     assert_eq!(
         declared.len(),
-        26,
-        "SPEC.md declares 26 acceptance ids; the extractor found {declared:?}"
+        29,
+        "SPEC.md declares 29 acceptance ids; the extractor found {declared:?}"
     );
     let corpus: String = test_corpus();
     let uncited: Vec<&String> = declared

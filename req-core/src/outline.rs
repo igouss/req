@@ -115,6 +115,21 @@ fn absorb(collecting: &mut Collecting, at: usize, code: Option<&str>, rendered: 
     text.push_str(rendered);
 }
 
+/// Mark a block boundary inside an item that already holds text.
+///
+/// A second paragraph or a nested item starts a new block, and the event stream puts nothing
+/// between two blocks. Without a separator `first` then `nested` would read as `firstnested`,
+/// and moving a word across the boundary would leave the item's text unchanged.
+fn separate(collecting: &mut Collecting) {
+    if let Collecting::Item {
+        first: Some(_),
+        ref mut text,
+    } = *collecting
+    {
+        text.push(' ');
+    }
+}
+
 /// Reduce `source` to the structural facts `req` reads.
 ///
 /// Nested list items produce no [`Node::Item`]: a criterion is a top-level item of the
@@ -176,8 +191,11 @@ pub(crate) fn outline(source: &str) -> Vec<Node> {
                         first: None,
                         text: String::new(),
                     };
+                } else {
+                    separate(&mut collecting);
                 }
             }
+            Event::Start(Tag::Paragraph) => separate(&mut collecting),
             Event::End(TagEnd::Item) => {
                 if item_depth == 1 {
                     if let Collecting::Item { first, text } =
@@ -305,6 +323,46 @@ mod tests {
         assert_eq!(items.len(), 2);
         assert!(items[0].starts_with("first"));
         assert_eq!(items[1], "second");
+    }
+
+    /// Two blocks of one item are two runs of text, so a word cannot cross the boundary
+    /// between them without the item's text changing.
+    #[test]
+    fn the_blocks_of_an_item_are_separated() {
+        // zero: an item of one block carries no separator.
+        assert_eq!(item_texts("- first\n"), vec!["first".to_owned()]);
+        // one: a nested item is set apart from the text above it.
+        assert_eq!(
+            item_texts("- first\n  - nested\n"),
+            vec!["first nested".to_owned()]
+        );
+        // many: a second paragraph and a nested item, each set apart.
+        assert_eq!(
+            item_texts("- first\n\n  second\n\n  - nested\n"),
+            vec!["first second nested".to_owned()]
+        );
+    }
+
+    /// A line break inside a statement is layout: it reads as one space, so a statement
+    /// wrapped onto a second line keeps its text, and with it its digest.
+    #[test]
+    fn a_wrapped_item_reads_as_one_line() {
+        // one: a single item wrapped once.
+        assert_eq!(
+            item_texts("- first\n  second\n"),
+            vec!["first second".to_owned()]
+        );
+    }
+
+    /// The text of every top-level item in `source`.
+    fn item_texts(source: &str) -> Vec<String> {
+        outline(source)
+            .into_iter()
+            .filter_map(|node: Node| match node {
+                Node::Item { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect()
     }
 
     /// The frontmatter body reaches the outline as raw text; nothing here interprets it.

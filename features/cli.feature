@@ -16,10 +16,10 @@ Feature: the shell — which files are read, and which stream carries what
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[0]{id,verification}:
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[0]{id,verification,digest}:
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R6 @req.acc.generate.matches_fixture

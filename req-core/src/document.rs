@@ -52,19 +52,30 @@ impl Verification {
 pub struct MintedCriterion {
     /// Its full absolute id, parsed from the code span written in the source.
     id: Id,
+    /// What it says: the item's plain text after the id.
+    statement: String,
 }
 
 impl MintedCriterion {
-    /// Wrap an id that was read from the source.
+    /// Wrap an id that was read from the source, with the statement written after it.
     #[must_use]
-    pub fn new(id: Id) -> Self {
-        Self { id }
+    pub fn new(id: Id, statement: impl Into<String>) -> Self {
+        Self {
+            id,
+            statement: statement.into(),
+        }
     }
 
     /// Its id.
     #[must_use]
     pub fn id(&self) -> &Id {
         &self.id
+    }
+
+    /// What it says. The projection carries a digest of this text, never the text.
+    #[must_use]
+    pub fn statement(&self) -> &str {
+        &self.statement
     }
 }
 
@@ -114,6 +125,8 @@ pub enum CriterionSlot {
 pub struct MintedRequirement {
     /// Its id, parsed from the code span written in the source.
     id: Id,
+    /// What it says: the heading's plain text after the id.
+    statement: String,
     /// How it is verified.
     verification: Verification,
     /// Its acceptance criteria, in source order.
@@ -121,14 +134,27 @@ pub struct MintedRequirement {
 }
 
 impl MintedRequirement {
-    /// Wrap an id that was read from the source, with the criteria written under it.
+    /// Wrap an id that was read from the source, with the statement written after it and the
+    /// criteria written under it.
     #[must_use]
-    pub fn new(id: Id, verification: Verification, criteria: Vec<CriterionSlot>) -> Self {
+    pub fn new(
+        id: Id,
+        statement: impl Into<String>,
+        verification: Verification,
+        criteria: Vec<CriterionSlot>,
+    ) -> Self {
         Self {
             id,
+            statement: statement.into(),
             verification,
             criteria,
         }
+    }
+
+    /// What it says. The projection carries a digest of this text, never the text.
+    #[must_use]
+    pub fn statement(&self) -> &str {
+        &self.statement
     }
 
     /// Its id. There is no setter, and that absence is the mint-once guarantee.
@@ -218,7 +244,7 @@ pub fn assign_id(requirement: UnmintedRequirement, id: Id) -> MintedRequirement 
         .into_iter()
         .map(CriterionSlot::Unminted)
         .collect();
-    MintedRequirement::new(id, requirement.verification, criteria)
+    MintedRequirement::new(id, requirement.title, requirement.verification, criteria)
 }
 
 /// A requirement, addressed or not.

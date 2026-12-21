@@ -66,7 +66,7 @@ Feature: the document — what counts as a requirement, and what is only prose
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
     And "requirements.toon" contains "req-x-8cda,test"
-    And "requirements.toon" contains "criteria_exempt[0]{id,requirement,reason}:"
+    And "requirements.toon" contains "criteria_exempt[0]{id,requirement,digest,reason}:"
 
   @R10 @req.acc.mint.assigns_only_to_unminted
   Scenario: A code span that is not the first inline element leaves the heading unminted
@@ -102,11 +102,11 @@ Feature: the document — what counts as a requirement, and what is only prose
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
 
   @R8 @req.acc.refuse.dot_in_prefix

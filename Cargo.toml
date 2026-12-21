@@ -38,6 +38,10 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 
 thiserror = "2"
 
+# The statement digest. SHA-256 because a consumer in any language can recompute it from the
+# rule in SPEC.md; already in the build through `hashid`, so it adds no new crate.
+sha2 = "0.11"
+
 [dependencies]
 req-core = { path = "req-core" }
 chrono = { workspace = true, features = ["clock"] }

@@ -83,7 +83,7 @@ mod tests {
     }
 
     /// The projection of an empty document set.
-    const EMPTY: &str = "format: 1\nrequirements[0]{id,verification}:\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n";
+    const EMPTY: &str = "format: 2\nrequirements[0]{id,verification,digest}:\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n";
 
     /// R5 — agreement is byte equality, and disagreement is anything else.
     #[test]
@@ -93,7 +93,7 @@ mod tests {
         let clean: CheckVerdict = check(&sources, &Registry::default(), EMPTY.as_bytes()).expect("a verdict");
         assert!(!clean.has_drift());
         // one: one byte is enough.
-        let one: CheckVerdict = check(&sources, &Registry::default(), EMPTY.replace("format: 1", "format: 2").as_bytes())
+        let one: CheckVerdict = check(&sources, &Registry::default(), EMPTY.replace("format: 2", "format: 3").as_bytes())
             .expect("a verdict");
         assert!(one.has_drift());
         // many: a wholly different file.

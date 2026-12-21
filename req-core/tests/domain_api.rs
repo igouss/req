@@ -29,7 +29,7 @@ const INSTANT: &str = "2026-07-10T12:34:56.789012345Z";
 const UNMINTED: &str = "---\nprefix: req-x\n---\n\n## The system shall accept a submitted order\n";
 
 /// The projection of nothing at all.
-const EMPTY_PROJECTION: &str = "format: 1\nrequirements[0]{id,verification}:\ncriteria[0]{id,requirement}:\ncriteria_exempt[0]{id,requirement,reason}:\n";
+const EMPTY_PROJECTION: &str = "format: 2\nrequirements[0]{id,verification,digest}:\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n";
 
 /// The registry `req init` would leave for `sources`.
 fn registry_of(sources: &SourceSet) -> Registry {
@@ -106,7 +106,7 @@ fn check_agrees_when_the_committed_bytes_are_the_generated_bytes() {
 #[test]
 fn check_reports_drift_when_one_byte_differs() {
     let sources: SourceSet = SourceSet::new(Vec::new());
-    let committed: String = EMPTY_PROJECTION.replace("format: 1", "format: 2");
+    let committed: String = EMPTY_PROJECTION.replace("format: 2", "format: 3");
     let verdict: CheckVerdict = check(&sources, &Registry::default(), committed.as_bytes()).expect("a verdict");
     assert!(verdict.has_drift());
 }

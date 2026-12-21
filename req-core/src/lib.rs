@@ -38,6 +38,7 @@ struct MintOnceIsUnrepresentable;
 mod attributes;
 mod check;
 mod declared;
+mod digest;
 mod document;
 mod error;
 mod frontmatter;

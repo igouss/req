@@ -98,11 +98,11 @@ Feature: the id registry — every id ever issued, merged with the documents
       """
     And a file "requirements.toon" containing:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
     When I run req "check --out requirements.toon"
     Then the exit code is 2
@@ -165,11 +165,11 @@ Feature: the id registry — every id ever issued, merged with the documents
     And the id registry also records "req-x-q11c", retired from "a.req.md"
     And a file "requirements.toon" containing:
       """
-      format: 1
-      requirements[1]{id,verification}:
-        req-x-8cda,test
-      criteria[0]{id,requirement}:
-      criteria_exempt[0]{id,requirement,reason}:
+      format: 2
+      requirements[1]{id,verification,digest}:
+        req-x-8cda,test,f57d4fa9a8eed582
+      criteria[0]{id,requirement,digest}:
+      criteria_exempt[0]{id,requirement,digest,reason}:
       """
     When I run req "check --out requirements.toon"
     Then the exit code is 2
