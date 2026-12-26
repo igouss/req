@@ -60,8 +60,8 @@ pub use hashid::Id;
 
 pub use check::{check, CheckVerdict};
 pub use document::{
-    assign_id, CriterionSlot, Document, MintedCriterion, MintedRequirement, Offset,
-    RequirementSlot, UnmintedCriterion, UnmintedRequirement, Verification,
+    assign_id, ClaimClass, CriterionSlot, Document, MintedCriterion, MintedRequirement, Offset,
+    RequirementKind, RequirementSlot, UnmintedCriterion, UnmintedRequirement, Verification,
 };
 pub use error::ReqError;
 pub use generate::generate;

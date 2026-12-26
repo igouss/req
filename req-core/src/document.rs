@@ -14,6 +14,83 @@ use hashid::{Id, Prefix};
 /// id is written to when the construct is minted.
 pub type Offset = usize;
 
+/// What kind of specification construct a requirement heading declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RequirementKind {
+    /// A behavioural or product requirement (default).
+    #[default]
+    Requirement,
+    /// A system invariant that must hold across all valid states.
+    Invariant,
+    /// A formal or property-based specification property.
+    Property,
+    /// An architectural or design decision.
+    Decision,
+}
+
+impl RequirementKind {
+    /// The word the projection carries in the `kind` column.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Requirement => "requirement",
+            Self::Invariant => "invariant",
+            Self::Property => "property",
+            Self::Decision => "decision",
+        }
+    }
+}
+
+/// Epistemic claim-strength class declared for a requirement (`benchmark < slo < statistical < bounded_model < proof < invariant`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ClaimClass {
+    /// No lattice claim class declared (default).
+    #[default]
+    None,
+    /// Reproducible benchmark claim (rank 1).
+    Benchmark,
+    /// Operational SLO claim (rank 2).
+    Slo,
+    /// Statistical evidence claim (rank 3).
+    Statistical,
+    /// Bounded model-checking claim (rank 4).
+    BoundedModel,
+    /// Formal proof claim (rank 5).
+    Proof,
+    /// Exhaustive invariant claim (rank 6).
+    Invariant,
+}
+
+impl ClaimClass {
+    /// The word the projection carries in the `claim` column.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Benchmark => "benchmark",
+            Self::Slo => "slo",
+            Self::Statistical => "statistical",
+            Self::BoundedModel => "bounded_model",
+            Self::Proof => "proof",
+            Self::Invariant => "invariant",
+        }
+    }
+
+    /// Lattice rank (`1..=6`), or `None` when no epistemic claim class is declared.
+    #[must_use]
+    pub const fn rank(self) -> Option<u8> {
+        match self {
+            Self::None => None,
+            Self::Benchmark => Some(1),
+            Self::Slo => Some(2),
+            Self::Statistical => Some(3),
+            Self::BoundedModel => Some(4),
+            Self::Proof => Some(5),
+            Self::Invariant => Some(6),
+        }
+    }
+}
+
 /// How a requirement is verified. The set is closed: a value outside it is a refusal, never a
 /// silent third state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,8 +204,12 @@ pub struct MintedRequirement {
     id: Id,
     /// What it says: the heading's plain text after the id.
     statement: String,
+    /// What kind of specification construct it declares.
+    kind: RequirementKind,
     /// How it is verified.
     verification: Verification,
+    /// Its epistemic claim class.
+    claim: ClaimClass,
     /// Its acceptance criteria, in source order.
     criteria: Vec<CriterionSlot>,
 }
@@ -140,13 +221,17 @@ impl MintedRequirement {
     pub fn new(
         id: Id,
         statement: impl Into<String>,
+        kind: RequirementKind,
         verification: Verification,
+        claim: ClaimClass,
         criteria: Vec<CriterionSlot>,
     ) -> Self {
         Self {
             id,
             statement: statement.into(),
+            kind,
             verification,
+            claim,
             criteria,
         }
     }
@@ -163,10 +248,22 @@ impl MintedRequirement {
         &self.id
     }
 
+    /// What kind of specification construct it declares.
+    #[must_use]
+    pub const fn kind(&self) -> RequirementKind {
+        self.kind
+    }
+
     /// How it is verified.
     #[must_use]
     pub fn verification(&self) -> &Verification {
         &self.verification
+    }
+
+    /// Its epistemic claim class.
+    #[must_use]
+    pub const fn claim(&self) -> ClaimClass {
+        self.claim
     }
 
     /// Its acceptance criteria, in source order.
@@ -184,8 +281,12 @@ pub struct UnmintedRequirement {
     title: String,
     /// Where the heading's text starts, so an id can be spliced in front of it.
     at: Offset,
+    /// What kind of specification construct it declares.
+    kind: RequirementKind,
     /// How it is verified.
     verification: Verification,
+    /// Its epistemic claim class.
+    claim: ClaimClass,
     /// Its acceptance criteria, all unaddressed, in source order.
     criteria: Vec<UnmintedCriterion>,
 }
@@ -196,13 +297,17 @@ impl UnmintedRequirement {
     pub fn new(
         title: impl Into<String>,
         at: Offset,
+        kind: RequirementKind,
         verification: Verification,
+        claim: ClaimClass,
         criteria: Vec<UnmintedCriterion>,
     ) -> Self {
         Self {
             title: title.into(),
             at,
+            kind,
             verification,
+            claim,
             criteria,
         }
     }
@@ -219,10 +324,22 @@ impl UnmintedRequirement {
         self.at
     }
 
+    /// What kind of specification construct it declares.
+    #[must_use]
+    pub const fn kind(&self) -> RequirementKind {
+        self.kind
+    }
+
     /// How it is verified.
     #[must_use]
     pub fn verification(&self) -> &Verification {
         &self.verification
+    }
+
+    /// Its epistemic claim class.
+    #[must_use]
+    pub const fn claim(&self) -> ClaimClass {
+        self.claim
     }
 
     /// Its unaddressed acceptance criteria, in source order.
@@ -244,7 +361,14 @@ pub fn assign_id(requirement: UnmintedRequirement, id: Id) -> MintedRequirement 
         .into_iter()
         .map(CriterionSlot::Unminted)
         .collect();
-    MintedRequirement::new(id, requirement.title, requirement.verification, criteria)
+    MintedRequirement::new(
+        id,
+        requirement.title,
+        requirement.kind,
+        requirement.verification,
+        requirement.claim,
+        criteria,
+    )
 }
 
 /// A requirement, addressed or not.

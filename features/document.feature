@@ -18,7 +18,7 @@ Feature: the document — what counts as a requirement, and what is only prose
       """
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "requirements.toon" contains "req-x-8cda,test"
+    And "requirements.toon" contains "req-x-8cda,requirement,test,none"
 
   @R11 @req.acc.generate.matches_fixture
   Scenario: A requirement with one attribute states the default explicitly
@@ -33,7 +33,7 @@ Feature: the document — what counts as a requirement, and what is only prose
       """
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "requirements.toon" contains "req-x-8cda,test"
+    And "requirements.toon" contains "req-x-8cda,requirement,test,none"
 
   @R11 @req.acc.generate.reason_is_always_quoted
   Scenario: A requirement with both attributes is exempt with its reason
@@ -49,7 +49,7 @@ Feature: the document — what counts as a requirement, and what is only prose
       """
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "requirements.toon" contains "req-x-q11c,exempt"
+    And "requirements.toon" contains "req-x-q11c,requirement,exempt,none"
 
   @R11 @R14 @req.acc.generate.matches_fixture
   Scenario: A key-looking line after a blank line is prose, not an attribute
@@ -65,7 +65,7 @@ Feature: the document — what counts as a requirement, and what is only prose
       """
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "requirements.toon" contains "req-x-8cda,test"
+    And "requirements.toon" contains "req-x-8cda,requirement,test,none"
     And "requirements.toon" contains "criteria_exempt[0]{id,requirement,digest,reason}:"
 
   @R10 @req.acc.mint.assigns_only_to_unminted
@@ -102,9 +102,9 @@ Feature: the document — what counts as a requirement, and what is only prose
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """
@@ -143,3 +143,49 @@ Feature: the document — what counts as a requirement, and what is only prose
     And "a.req.md" contains "req-x-8cda.1"
     And "a.req.md" contains "req-x-8cda.2"
     And "requirements.toon" contains "req-x-8cda.1,req-x-8cda"
+
+  @R11 @req.acc.generate.matches_fixture
+  Scenario: A requirement declares kind and claim attributes projected into format 3
+    Given a document "a.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall preserve every balance invariant
+      kind: invariant
+      claim: proof
+      """
+    When I run req "generate --out requirements.toon"
+    Then the exit code is 0
+    And "requirements.toon" contains "req-x-8cda,invariant,test,proof"
+
+  @R11 @req.acc.refuse.unknown_kind
+  Scenario: A kind value outside the closed set is refused
+    Given a document "a.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept an order
+      kind: epic
+      """
+    When I run req "generate --out requirements.toon"
+    Then the exit code is 2
+    And stderr contains "epic"
+
+  @R11 @req.acc.refuse.unknown_claim
+  Scenario: A claim value outside the closed set is refused
+    Given a document "a.req.md" containing:
+      """
+      ---
+      prefix: req-x
+      ---
+
+      ## `req-x-8cda` — The system shall accept an order
+      claim: vibes
+      """
+    When I run req "generate --out requirements.toon"
+    Then the exit code is 2
+    And stderr contains "vibes"
