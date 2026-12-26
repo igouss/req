@@ -98,9 +98,9 @@ Feature: the id registry — every id ever issued, merged with the documents
       """
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """
@@ -165,9 +165,9 @@ Feature: the id registry — every id ever issued, merged with the documents
     And the id registry also records "req-x-q11c", retired from "a.req.md"
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """

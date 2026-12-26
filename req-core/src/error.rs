@@ -160,11 +160,35 @@ pub enum ReqError {
         value: String,
     },
 
+    /// A `kind:` value outside the closed set.
+    #[error(
+        "{path}: `kind: {value}` is outside the closed set `requirement`, `invariant`, \
+         `property`, and `decision`"
+    )]
+    UnknownKind {
+        /// The document it sits in.
+        path: String,
+        /// The offending value, verbatim.
+        value: String,
+    },
+
+    /// A `claim:` value outside the closed set.
+    #[error(
+        "{path}: `claim: {value}` is outside the closed set `none`, `benchmark`, `slo`, \
+         `statistical`, `bounded_model`, `proof`, and `invariant`"
+    )]
+    UnknownClaim {
+        /// The document it sits in.
+        path: String,
+        /// The offending value, verbatim.
+        value: String,
+    },
+
     /// An attribute key outside the closed set. A typo silently demoted to prose would move a
     /// requirement into the required set without anybody deciding to.
     #[error(
-        "{path}: `{key}:` is not a requirement attribute; the keys are `verification` and \
-         `verification-reason`"
+        "{path}: `{key}:` is not a requirement attribute; the keys are `verification`, \
+         `verification-reason`, `kind`, and `claim`"
     )]
     UnknownAttribute {
         /// The document it sits in.

@@ -68,10 +68,10 @@ Feature: generate — the projection is a function of the ids and what each one 
     And "first.toon" is byte-identical to "second.toon"
     And "first.toon" is:
       """
-      format: 2
-      requirements[2]{id,verification,digest}:
-        req-x-aaa1,test,f57d4fa9a8eed582
-        req-x-zzz9,test,67d43ba315915a7b
+      format: 3
+      requirements[2]{id,kind,verification,claim,digest}:
+        req-x-aaa1,requirement,test,none,f57d4fa9a8eed582
+        req-x-zzz9,requirement,test,none,67d43ba315915a7b
       criteria[2]{id,requirement,digest}:
         req-x-aaa1.1,req-x-aaa1,f4d0fbd0769c0b12
         req-x-zzz9.1,req-x-zzz9,70d93a7b2e1b310a
@@ -97,9 +97,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[2]{id,requirement,digest}:
         req-x-8cda.2,req-x-8cda,43d22c7dcb927214
         req-x-8cda.10,req-x-8cda,b15574a19e4dc9a2
@@ -123,8 +123,8 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[0]{id,verification,digest}:
+      format: 3
+      requirements[0]{id,kind,verification,claim,digest}:
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """
@@ -143,9 +143,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """
@@ -168,9 +168,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[1]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
       criteria_exempt[0]{id,requirement,digest,reason}:
@@ -204,10 +204,10 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[2]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
-        req-x-q11c,exempt,7a146bf033bbecf5
+      format: 3
+      requirements[2]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
+        req-x-q11c,requirement,exempt,none,7a146bf033bbecf5
       criteria[2]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
         req-x-8cda.2,req-x-8cda,43d22c7dcb927214
@@ -236,9 +236,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-q11c,exempt,7a146bf033bbecf5
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-q11c,requirement,exempt,none,7a146bf033bbecf5
       criteria[0]{id,requirement,digest}:
       criteria_exempt[1]{id,requirement,digest,reason}:
         req-x-q11c.1,req-x-q11c,70d93a7b2e1b310a,"no test can wait seven years"
@@ -264,9 +264,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-q11c,exempt,7a146bf033bbecf5
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-q11c,requirement,exempt,none,7a146bf033bbecf5
       criteria[0]{id,requirement,digest}:
       criteria_exempt[1]{id,requirement,digest,reason}:
         req-x-q11c.1,req-x-q11c,70d93a7b2e1b310a,"asserted by the ""quarterly"" audit, not by a test"
@@ -345,9 +345,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "first.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[2]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
         req-x-8cda.2,req-x-8cda,43d22c7dcb927214
@@ -355,9 +355,9 @@ Feature: generate — the projection is a function of the ids and what each one 
       """
     And "second.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[2]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
         req-x-8cda.2,req-x-8cda,d106ee24be0bc86d
@@ -397,9 +397,9 @@ Feature: generate — the projection is a function of the ids and what each one 
     Then the exit code is 0
     And "first.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[2]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
         req-x-8cda.2,req-x-8cda,43d22c7dcb927214
@@ -407,9 +407,9 @@ Feature: generate — the projection is a function of the ids and what each one 
       """
     And "second.toon" is:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,959c883bbf33b3cd
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,959c883bbf33b3cd
       criteria[2]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
         req-x-8cda.2,req-x-8cda,43d22c7dcb927214

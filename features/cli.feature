@@ -16,8 +16,8 @@ Feature: the shell — which files are read, and which stream carries what
     Then the exit code is 0
     And "requirements.toon" is:
       """
-      format: 2
-      requirements[0]{id,verification,digest}:
+      format: 3
+      requirements[0]{id,kind,verification,claim,digest}:
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """
@@ -34,7 +34,7 @@ Feature: the shell — which files are read, and which stream carries what
       """
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "requirements.toon" contains "req-x-8cda,test"
+    And "requirements.toon" contains "req-x-8cda,requirement,test,none"
 
   @R6 @req.acc.generate.matches_fixture
   Scenario: Many matching documents are read, including nested ones
@@ -56,8 +56,8 @@ Feature: the shell — which files are read, and which stream carries what
       """
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "requirements.toon" contains "req-x-8cda,test"
-    And "requirements.toon" contains "req-x-q11c,test"
+    And "requirements.toon" contains "req-x-8cda,requirement,test,none"
+    And "requirements.toon" contains "req-x-q11c,requirement,test,none"
 
   @R6 @req.acc.generate.matches_fixture
   Scenario: A file that is not a `.req.md` is invisible
@@ -102,7 +102,7 @@ Feature: the shell — which files are read, and which stream carries what
     And the working directory is "sub"
     When I run req "generate --out requirements.toon"
     Then the exit code is 0
-    And "sub/requirements.toon" contains "req-x-q11c,test"
+    And "sub/requirements.toon" contains "req-x-q11c,requirement,test,none"
     And "sub/requirements.toon" does not contain "req-x-8cda"
 
   @R30

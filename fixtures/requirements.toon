@@ -1,7 +1,7 @@
-format: 2
-requirements[2]{id,verification,digest}:
-  req-order-8cda,test,f57d4fa9a8eed582
-  req-order-q11c,exempt,7a146bf033bbecf5
+format: 3
+requirements[2]{id,kind,verification,claim,digest}:
+  req-order-8cda,requirement,test,none,f57d4fa9a8eed582
+  req-order-q11c,requirement,exempt,none,7a146bf033bbecf5
 criteria[2]{id,requirement,digest}:
   req-order-8cda.1,req-order-8cda,f4d0fbd0769c0b12
   req-order-8cda.2,req-order-8cda,3cae1a23af45c57c

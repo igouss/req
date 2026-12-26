@@ -26,8 +26,12 @@ use crate::error::ReqError;
 pub(crate) struct RequirementRow {
     /// Its id.
     pub(crate) id: Id,
+    /// `requirement`, `invariant`, `property`, or `decision`.
+    pub(crate) kind: &'static str,
     /// `test` or `exempt`.
     pub(crate) verification: &'static str,
+    /// `none`, `benchmark`, `slo`, `statistical`, `bounded_model`, `proof`, or `invariant`.
+    pub(crate) claim: &'static str,
     /// The digest of what it says.
     pub(crate) digest: Digest,
 }
@@ -95,7 +99,9 @@ fn absorb(
     };
     projection.requirements.push(RequirementRow {
         id: minted.id().clone(),
+        kind: minted.kind().word(),
         verification: minted.verification().word(),
+        claim: minted.claim().word(),
         digest: Digest::of(minted.statement()),
     });
     for slot in minted.criteria() {

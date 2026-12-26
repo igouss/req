@@ -23,9 +23,9 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[1]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
       criteria_exempt[0]{id,requirement,digest,reason}:
@@ -53,9 +53,9 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[1]{id,requirement,digest}:
         req-x-8cda.9,req-x-8cda,3084fe1e7c61adb0
       criteria_exempt[0]{id,requirement,digest,reason}:
@@ -84,9 +84,9 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[2]{id,requirement,digest}:
         req-x-8cda.7,req-x-8cda,59d7322eb7ca520b
         req-x-8cda.8,req-x-8cda,eb2b6d309d5e6781
@@ -126,9 +126,9 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-9zzz,test,0f25d78a896a27fa
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-9zzz,requirement,test,none,0f25d78a896a27fa
       criteria[0]{id,requirement,digest}:
       criteria_exempt[0]{id,requirement,digest,reason}:
       """
@@ -156,9 +156,9 @@ Feature: check — the committed projection is compared, never repaired
       """
     And a file "requirements.toon" containing:
       """
-      format: 2
-      requirements[1]{id,verification,digest}:
-        req-x-8cda,test,f57d4fa9a8eed582
+      format: 3
+      requirements[1]{id,kind,verification,claim,digest}:
+        req-x-8cda,requirement,test,none,f57d4fa9a8eed582
       criteria[2]{id,requirement,digest}:
         req-x-8cda.1,req-x-8cda,f4d0fbd0769c0b12
         req-x-8cda.2,req-x-8cda,43d22c7dcb927214

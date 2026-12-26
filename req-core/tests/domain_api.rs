@@ -29,7 +29,7 @@ const INSTANT: &str = "2026-07-10T12:34:56.789012345Z";
 const UNMINTED: &str = "---\nprefix: req-x\n---\n\n## The system shall accept a submitted order\n";
 
 /// The projection of nothing at all.
-const EMPTY_PROJECTION: &str = "format: 2\nrequirements[0]{id,verification,digest}:\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n";
+const EMPTY_PROJECTION: &str = "format: 3\nrequirements[0]{id,kind,verification,claim,digest}:\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n";
 
 /// The registry `req init` would leave for `sources`.
 fn registry_of(sources: &SourceSet) -> Registry {
@@ -109,7 +109,7 @@ fn check_agrees_when_the_committed_bytes_are_the_generated_bytes() {
 #[test]
 fn check_reports_drift_when_one_byte_differs() {
     let sources: SourceSet = SourceSet::new(Vec::new());
-    let committed: String = EMPTY_PROJECTION.replace("format: 2", "format: 3");
+    let committed: String = EMPTY_PROJECTION.replace("format: 3", "format: 4");
     let verdict: CheckVerdict = check(&sources, &Registry::default(), committed.as_bytes()).expect("a verdict");
     assert!(verdict.has_drift());
 }
@@ -124,4 +124,44 @@ fn the_taxonomy_absorbs_an_exhausted_id_space() {
     };
     let refusal: ReqError = ReqError::from(exhausted);
     assert!(format!("{refusal}").contains("req-x"));
+}
+
+/// Closed-set `kind:` and `claim:` attributes project into TOON `format: 3`, and values outside
+/// either closed set are refused.
+#[test]
+fn kind_and_claim_attributes_project_to_format_3_and_reject_unknown_values() {
+    let valid = SourceSet::new(vec![SourceDoc::matched(
+        "a.req.md",
+        "---\nprefix: req-x\n---\n\n\
+         ## `req-x-8cda` Default requirement\n\n\
+         ## `req-x-q11c` Invariant with proof claim\n\
+         kind: invariant\n\
+         claim: proof\n\n\
+         ### Acceptance\n\n\
+         - `req-x-q11c.1` Holds across all states.\n",
+    )]);
+    let toon = String::from_utf8(generate(&valid).expect("projection")).expect("utf-8");
+    assert!(toon.starts_with("format: 3\nrequirements[2]{id,kind,verification,claim,digest}:\n"));
+    assert!(toon.contains("  req-x-8cda,requirement,test,none,"));
+    assert!(toon.contains("  req-x-q11c,invariant,test,proof,"));
+
+    let bad_kind = SourceSet::new(vec![SourceDoc::matched(
+        "a.req.md",
+        "---\nprefix: req-x\n---\n\n## `req-x-8cda` Bad kind\nkind: epic\n",
+    )]);
+    assert!(matches!(generate(&bad_kind), Err(ReqError::UnknownKind { .. })));
+
+    let bad_claim = SourceSet::new(vec![SourceDoc::matched(
+        "a.req.md",
+        "---\nprefix: req-x\n---\n\n## `req-x-8cda` Bad claim\nclaim: vibes\n",
+    )]);
+    assert!(matches!(generate(&bad_claim), Err(ReqError::UnknownClaim { .. })));
+
+    assert_eq!(req_core::ClaimClass::None.rank(), None);
+    assert!(req_core::ClaimClass::Benchmark.rank() < req_core::ClaimClass::Slo.rank());
+    assert!(req_core::ClaimClass::Slo.rank() < req_core::ClaimClass::Statistical.rank());
+    assert!(req_core::ClaimClass::Statistical.rank() < req_core::ClaimClass::BoundedModel.rank());
+    assert!(req_core::ClaimClass::BoundedModel.rank() < req_core::ClaimClass::Proof.rank());
+    assert!(req_core::ClaimClass::Proof.rank() < req_core::ClaimClass::Invariant.rank());
+    assert_eq!(req_core::RequirementKind::Decision.word(), "decision");
 }
