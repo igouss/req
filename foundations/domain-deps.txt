@@ -1,4 +1,4 @@
-# Allowed pure domain dependencies for req-core (F4.2)
+# Allowed pure domain dependencies for req-core (`arch::unlisted_domain_dep`)
 chrono
 hashid
 pulldown-cmark

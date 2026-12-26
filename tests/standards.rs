@@ -152,7 +152,7 @@ fn the_acceptance_suite_cannot_pass_by_skipping() {
 }
 
 /// R35 — external behaviour tests in `req-core/tests/`, labelled `// zero:` `// one:` `// many:`,
-/// exercise the domain solely through its public API (F2.12).
+/// exercise the domain solely through its public API (`arch::inline_core_tests`).
 #[test]
 fn the_domain_carries_labelled_external_behaviour_tests() {
     let domain_tests: String = text_of("req-core/tests", "rs");
