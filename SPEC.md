@@ -231,8 +231,9 @@ Addressable, because this document is the thing it is specifying.
   `req.acc.refuse.ordered_acceptance_list` · `req.acc.refuse.exempt_without_reason` ·
   `req.acc.refuse.dot_in_prefix` — each exit 2 naming the offending construct and its location.
 
-End-to-end CLI behaviour is verified by native Rust integration tests (`tests/cli.rs`),
-alongside domain property and API tests in `req-core/tests/`.
+End-to-end shell behaviour is verified by native in-process Rust integration tests (`tests/shell.rs`)
+against fixed fixtures (`tests/fixtures/`), alongside domain property and API tests in
+`req-core/tests/`.
 
 ## NON-GOALS — measured and rejected, or deliberately deferred
 
