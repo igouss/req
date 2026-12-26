@@ -160,18 +160,6 @@ impl Registry {
     pub fn contains(&self, id: &Id) -> bool {
         self.ids.contains(id)
     }
-
-    /// How many ids are recorded.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.ids.len()
-    }
-
-    /// Does it record nothing?
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
-    }
 }
 
 /// Every id that may not be issued again: the ids the documents declare and the ids the

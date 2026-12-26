@@ -94,7 +94,7 @@ fn check_reports_agreement_and_drift_without_writing() {
             ("a.req.md", &document("## `req-x-8cda` A requirement\n")),
             (
                 "requirements.toon",
-                "format: 3\nrequirements[1]{id,kind,verification,claim,digest}:\n  req-x-8cda,requirement,test,none,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n",
+                "format: 2\nrequirements[1]{id,verification,digest}:\n  req-x-8cda,test,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n",
             ),
         ],
     );
@@ -116,7 +116,7 @@ fn check_reports_agreement_and_drift_without_writing() {
             ("a.req.md", &document("## `req-x-8cda` A requirement\n")),
             (
                 "requirements.toon",
-                "format: 3\nrequirements[1]{id,kind,verification,claim,digest}:\n  req-x-9zzz,requirement,test,none,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n",
+                "format: 2\nrequirements[1]{id,verification,digest}:\n  req-x-9zzz,test,b277e79ed07d8137\ncriteria[0]{id,requirement,digest}:\ncriteria_exempt[0]{id,requirement,digest,reason}:\n",
             ),
         ],
     );
@@ -173,8 +173,8 @@ fn a_generate_writes_its_projection_under_the_invocation_directory() {
     assert_eq!(outcome.code, 0);
     let written: String =
         std::fs::read_to_string(root.join("requirements.toon")).expect("a projection");
-    assert!(written.contains("req-x-8cda,requirement,test,none"), "{written}");
-    assert!(written.contains("req-x-q11c,requirement,test,none"), "{written}");
+    assert!(written.contains("req-x-8cda,test"), "{written}");
+    assert!(written.contains("req-x-q11c,test"), "{written}");
     assert!(!written.contains("req-x-zzz9"), "{written}");
 }
 

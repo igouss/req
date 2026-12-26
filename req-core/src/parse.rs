@@ -10,8 +10,8 @@ use hashid::{Id, IdError, Prefix};
 
 use crate::attributes::{self, Attributes};
 use crate::document::{
-    ClaimClass, CriterionSlot, Document, MintedCriterion, MintedRequirement, RequirementKind,
-    RequirementSlot, UnmintedCriterion, UnmintedRequirement, Verification,
+    CriterionSlot, Document, MintedCriterion, MintedRequirement, RequirementSlot,
+    UnmintedCriterion, UnmintedRequirement, Verification,
 };
 use crate::error::ReqError;
 use crate::outline::{outline, FirstInline, Node};
@@ -32,12 +32,8 @@ struct Pending {
     statement: String,
     /// Where the heading's text begins.
     at: usize,
-    /// What kind of specification construct it declares.
-    kind: RequirementKind,
     /// How it is verified.
     verification: Verification,
-    /// Its epistemic claim class.
-    claim: ClaimClass,
     /// The criteria read so far, in source order.
     criteria: Vec<CriterionSlot>,
 }
@@ -87,17 +83,13 @@ fn open_requirement(
         });
     }
     let declared: Attributes = attributes::read(source, end, path)?;
-    let kind: RequirementKind = attributes::kind_of(&declared, path)?;
     let verification: Verification = attributes::verification_of(&declared, path, &named)?;
-    let claim: ClaimClass = attributes::claim_of(&declared, path)?;
     Ok(Pending {
         id,
         title: text.to_owned(),
         statement: statement_of(first, text).to_owned(),
         at: first.at,
-        kind,
         verification,
-        claim,
         criteria: Vec::new(),
     })
 }
@@ -165,9 +157,7 @@ fn close_requirement(pending: Pending) -> RequirementSlot {
         return RequirementSlot::Minted(MintedRequirement::new(
             id,
             pending.statement,
-            pending.kind,
             pending.verification,
-            pending.claim,
             pending.criteria,
         ));
     }
@@ -182,9 +172,7 @@ fn close_requirement(pending: Pending) -> RequirementSlot {
     RequirementSlot::Unminted(UnmintedRequirement::new(
         pending.title,
         pending.at,
-        pending.kind,
         pending.verification,
-        pending.claim,
         criteria,
     ))
 }
@@ -229,7 +217,7 @@ impl Walk {
 ///
 /// Any [`ReqError`] the document's own text earns: a bad prefix, a malformed id, a criterion
 /// under the wrong parent, an ordered acceptance list, an unreadable attribute block.
-pub fn document(source: &SourceDoc) -> Result<Document, ReqError> {
+pub(crate) fn document(source: &SourceDoc) -> Result<Document, ReqError> {
     let path: &str = source.path();
     let text_of: &str = source.text();
     let nodes: Vec<Node> = outline(text_of);

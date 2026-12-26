@@ -113,12 +113,6 @@ impl MintPlan {
     pub fn records(&self) -> &[Record] {
         &self.records
     }
-
-    /// Would this plan change anything?
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.documents.is_empty()
-    }
 }
 
 /// The edits and ids one document's mint produces.

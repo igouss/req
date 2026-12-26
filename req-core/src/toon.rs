@@ -12,7 +12,7 @@ use crate::projection::{CriterionRow, ExemptRow, Projection, RequirementRow};
 
 /// The projection format this emitter writes. A reader that does not know this value must
 /// refuse the file rather than guess at it.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 2;
 /// The indent every table row carries.
 const ROW: &str = "  ";
 
@@ -39,14 +39,9 @@ fn table<Row>(name: &str, fields: &str, rows: &[Row], line: impl Fn(&Row) -> Str
 pub(crate) fn emit(projection: &Projection) -> Vec<u8> {
     let requirements: String = table(
         "requirements",
-        "id,kind,verification,claim,digest",
+        "id,verification,digest",
         &projection.requirements,
-        |row: &RequirementRow| {
-            format!(
-                "{},{},{},{},{}",
-                row.id, row.kind, row.verification, row.claim, row.digest
-            )
-        },
+        |row: &RequirementRow| format!("{},{},{}", row.id, row.verification, row.digest),
     );
     let criteria: String = table(
         "criteria",
