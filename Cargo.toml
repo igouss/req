@@ -15,6 +15,10 @@ readme = "README.md"
 [package.metadata.hex-arch]
 role = "composition-root"
 
+[package.metadata.arch]
+role = "entry"
+contexts = ["req"]
+
 [workspace]
 members = ["req-core"]
 # Plain `cargo test` / `cargo clippy` at the root must gate BOTH crates. Without this cargo

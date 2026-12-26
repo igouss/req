@@ -1,8 +1,7 @@
 # req
 
 > Mints stable addresses for requirements and acceptance criteria, and projects them into a
-> machine-readable file. **It checks nothing.** Checking is
-> [`../binding-contract`](../binding-contract).
+> machine-readable file. **It checks nothing.** Checking lives in `binding-contract`.
 
 ## For the implementing agent — read in this order
 
@@ -10,11 +9,11 @@
    background; they are the scope, and they are backed by measurements.
 2. **[`fixtures/`](fixtures/)** — normative. `order-intake.req.md` must produce
    `requirements.toon` **byte-for-byte**. Build to the fixture before building to the prose.
-3. **[`../specs/CONVENTIONS.md`](../specs/CONVENTIONS.md)** — house style, binding.
-4. **[`../hashid/`](../hashid)** — the id crate. Already built. Read its README and `features/`
+3. **`specs/CONVENTIONS.md`** — house style, binding.
+4. **[`igouss/hashid`](https://github.com/igouss/hashid)** — the id crate. Already built. Read its README and `features/`
    before designing anything about ids; several properties are counter-intuitive, in particular
    that **an id is not recomputable from the text it names.**
-5. **[`../binding-contract/evidence/`](../binding-contract/evidence/)** — only if you are
+5. **`binding-contract/evidence/`** — only if you are
    tempted to add a rule. Three obvious ones are already dead there.
 
 ## The one-sentence justification

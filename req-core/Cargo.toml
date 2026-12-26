@@ -14,6 +14,12 @@ publish = false
 [package.metadata.hex-arch]
 role = "domain"
 
+[package.metadata.arch]
+role = "domain"
+context = "req"
+no_std = false
+max_pub_items = 28
+
 [dependencies]
 hashid = { workspace = true }
 pulldown-cmark = { workspace = true }

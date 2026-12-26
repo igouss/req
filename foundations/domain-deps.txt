@@ -1,0 +1,6 @@
+# Allowed pure domain dependencies for req-core (F4.2)
+chrono
+hashid
+pulldown-cmark
+sha2
+thiserror

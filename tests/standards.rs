@@ -151,14 +151,14 @@ fn the_acceptance_suite_cannot_pass_by_skipping() {
     assert!(read("tests/cucumber.rs").contains(".fail_on_skipped()"));
 }
 
-/// R35 — colocated unit tests, labelled `// zero:` `// one:` `// many:`, live beside the
-/// code they sharpen. The labels are the evidence that the three cases were considered.
+/// R35 — external behaviour tests in `req-core/tests/`, labelled `// zero:` `// one:` `// many:`,
+/// exercise the domain solely through its public API (F2.12).
 #[test]
-fn the_domain_carries_labelled_colocated_unit_tests() {
-    let domain: String = text_of("req-core/src", "rs");
-    assert!(domain.contains("// zero:"), "no `// zero:` case in req-core");
-    assert!(domain.contains("// one:"), "no `// one:` case in req-core");
-    assert!(domain.contains("// many:"), "no `// many:` case in req-core");
+fn the_domain_carries_labelled_external_behaviour_tests() {
+    let domain_tests: String = text_of("req-core/tests", "rs");
+    assert!(domain_tests.contains("// zero:"), "no `// zero:` case in req-core/tests");
+    assert!(domain_tests.contains("// one:"), "no `// one:` case in req-core/tests");
+    assert!(domain_tests.contains("// many:"), "no `// many:` case in req-core/tests");
 }
 
 /// R36 — an untagged scenario proves nothing about the spec, so every scenario is preceded

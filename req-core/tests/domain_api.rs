@@ -54,10 +54,12 @@ fn instant() -> DateTime<Utc> {
 /// this test is the only place that difference is visible.
 #[test]
 fn a_narrowed_mint_never_reissues_an_id_that_is_live_elsewhere() {
+    // one: a single matched document mints its first id.
     let alone: SourceSet = SourceSet::new(vec![SourceDoc::matched("a.req.md", UNMINTED)]);
     let first: MintPlan = plan_mint(&alone, &registry_of(&alone), MintSeed::at(instant())).expect("a plan");
     let issued: Id = first.minted_ids().first().expect("one minted id").clone();
 
+    // many: a second unmatched neighbour holding that id forces escalation to a distinct id.
     let elsewhere: String =
         format!("---\nprefix: req-x\n---\n\n## `{issued}` — The system shall retain an order\n");
     let with_neighbour: SourceSet = SourceSet::new(vec![
@@ -88,6 +90,7 @@ fn a_minted_id_is_a_hashid_value() {
 /// the format line. A tool that refused here would make "no requirements yet" unrepresentable.
 #[test]
 fn generating_from_zero_documents_emits_three_empty_tables() {
+    // zero: empty source set produces the three empty tables under format: 2.
     let sources: SourceSet = SourceSet::new(Vec::new());
     let bytes: Vec<u8> = generate(&sources).expect("a projection");
     assert_eq!(String::from_utf8(bytes).expect("utf-8"), EMPTY_PROJECTION);

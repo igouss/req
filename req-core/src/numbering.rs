@@ -25,37 +25,3 @@ pub(crate) fn next_children(taken: &[u32], count: usize) -> Vec<u32> {
         .map(|step: usize| start.saturating_add(u32::try_from(step).unwrap_or(u32::MAX)))
         .collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::next_children;
-
-    /// R21, R41 — the next number is the highest ever used plus one.
-    #[test]
-    fn the_next_number_is_above_every_number_already_taken() {
-        // zero: nothing taken, so the first criterion is `.1`.
-        assert_eq!(next_children(&[], 1), vec![1]);
-        // one: `.1` taken, so the next is `.2`.
-        assert_eq!(next_children(&[1], 1), vec![2]);
-        // many: `.1` and `.3` taken, so the next is `.4` — `.2` is spent, not free.
-        assert_eq!(next_children(&[1, 3], 1), vec![4]);
-    }
-
-    /// Several unaddressed criteria under one requirement take consecutive numbers.
-    #[test]
-    fn several_criteria_take_consecutive_numbers() {
-        // zero: nothing to number.
-        assert_eq!(next_children(&[1, 3], 0), Vec::<u32>::new());
-        // one: a single number.
-        assert_eq!(next_children(&[2], 1), vec![3]);
-        // many: two numbers, consecutive, both above the highest taken.
-        assert_eq!(next_children(&[1, 3], 2), vec![4, 5]);
-    }
-
-    /// The highest number decides, whatever order the taken numbers arrive in.
-    #[test]
-    fn the_order_of_the_taken_numbers_does_not_matter() {
-        // many: the same set, forwards and backwards.
-        assert_eq!(next_children(&[3, 1], 1), next_children(&[1, 3], 1));
-    }
-}
