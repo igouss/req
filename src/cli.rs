@@ -233,18 +233,14 @@ mod tests {
     /// The three modes, and nothing else.
     #[test]
     fn the_mode_is_the_first_word() {
-        // zero: nothing at all.
         assert_eq!(invocation("").err(), Some(UsageError::NoMode));
-        // one: a mode that needs no `--out`.
         assert_eq!(invocation("mint").map(|it: Invocation| it.mode).ok(), Some(Mode::Mint));
-        // one: init, in either spelling, needs none either.
         assert_eq!(invocation("init").map(|it: Invocation| it.mode).ok(), Some(Mode::Init));
         assert_eq!(invocation("--init").map(|it: Invocation| it.mode).ok(), Some(Mode::Init));
         assert_eq!(
             invocation("mint --init").err(),
             Some(UsageError::UnknownOption("--init".to_owned()))
         );
-        // many: the two that do.
         assert_eq!(
             invocation("generate --out r.toon").map(|it: Invocation| it.mode).ok(),
             Some(Mode::Generate)
@@ -259,7 +255,6 @@ mod tests {
     /// operator learns what was wrong rather than that something was.
     #[test]
     fn an_unknown_option_is_named_back() {
-        // one: the flag the spec forbids.
         let refusal: String = invocation("generate --root . --out r.toon")
             .err()
             .map(|error: UsageError| error.to_string())
@@ -270,7 +265,6 @@ mod tests {
     /// A mode that writes or reads the committed projection needs to be told where it is.
     #[test]
     fn generate_and_check_need_an_out_path() {
-        // zero: no `--out` at all.
         assert_eq!(
             invocation("generate").err(),
             Some(UsageError::MissingOut(Mode::Generate))
@@ -279,31 +273,25 @@ mod tests {
             invocation("check").err(),
             Some(UsageError::MissingOut(Mode::Check))
         );
-        // one: `--out` with no value after it.
         assert_eq!(
             invocation("generate --out").err(),
             Some(UsageError::MissingValue("--out".to_owned()))
         );
-        // many: mint needs none, and is happy without one.
         assert!(invocation("mint").is_ok());
     }
 
     /// The one positional argument is the glob.
     #[test]
     fn at_most_one_positional_argument_is_the_glob() {
-        // zero: no glob is the whole default set.
         assert_eq!(invocation("mint").map(|it: Invocation| it.glob).ok(), Some(None));
-        // one: a glob narrows it.
         assert_eq!(
             invocation("mint a.req.md").map(|it: Invocation| it.glob).ok(),
             Some(Some("a.req.md".to_owned()))
         );
-        // one: init takes none, because it always records the full set.
         assert_eq!(
             invocation("init a.req.md").err(),
             Some(UsageError::ExtraArgument("a.req.md".to_owned()))
         );
-        // many: a second one is a refusal, because the run would silently use only the first.
         assert_eq!(
             invocation("mint a.req.md b.req.md").err(),
             Some(UsageError::ExtraArgument("b.req.md".to_owned()))
@@ -313,17 +301,14 @@ mod tests {
     /// R30 — the verdict format is a closed set.
     #[test]
     fn the_format_is_text_or_json_and_nothing_else() {
-        // zero: unstated is text.
         assert_eq!(
             invocation("mint").map(|it: Invocation| it.format).ok(),
             Some(Format::Text)
         );
-        // one: json, asked for.
         assert_eq!(
             invocation("mint --format json").map(|it: Invocation| it.format).ok(),
             Some(Format::Json)
         );
-        // many: a third value is a refusal naming it.
         assert_eq!(
             invocation("mint --format yaml").err(),
             Some(UsageError::UnknownFormat("yaml".to_owned()))
@@ -333,7 +318,6 @@ mod tests {
     /// An unknown first word is a refusal naming the word.
     #[test]
     fn an_unknown_mode_is_named_back() {
-        // one: a plausible-looking word that is not a mode.
         assert_eq!(
             invocation("lint").err(),
             Some(UsageError::UnknownMode("lint".to_owned()))
@@ -343,7 +327,6 @@ mod tests {
     /// `--out` is remembered as a path, wherever it appears in the line.
     #[test]
     fn the_out_path_is_read_wherever_it_sits() {
-        // one: before the glob.
         assert_eq!(
             invocation("generate --out r.toon a.req.md")
                 .map(|it: Invocation| it.out)
@@ -355,11 +338,8 @@ mod tests {
     /// Help is a question, not a run.
     #[test]
     fn help_is_recognised_in_either_spelling() {
-        // zero: an ordinary invocation asks nothing.
         assert!(!asks_for_help(&["mint".to_owned()]));
-        // one: the long spelling.
         assert!(asks_for_help(&["--help".to_owned()]));
-        // many: the short spelling, after a mode.
         assert!(asks_for_help(&["mint".to_owned(), "-h".to_owned()]));
     }
 }

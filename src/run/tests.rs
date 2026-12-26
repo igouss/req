@@ -71,7 +71,6 @@ fn document(body: &str) -> String {
 /// one would make `check` unable to fail on the day it matters most.
 #[test]
 fn a_missing_committed_projection_is_a_failure_and_writes_nothing() {
-    // zero: the file is not there at all.
     let root: PathBuf = scratch(
         "missing-projection",
         &[("a.req.md", &document("## `req-x-8cda` A requirement\n"))],
@@ -89,7 +88,6 @@ fn a_missing_committed_projection_is_a_failure_and_writes_nothing() {
 /// with the difference on stderr.
 #[test]
 fn check_reports_agreement_and_drift_without_writing() {
-    // one: a projection that agrees.
     let agreeing: PathBuf = scratch(
         "check-clean",
         &[
@@ -110,11 +108,8 @@ fn check_reports_agreement_and_drift_without_writing() {
     .expect("a verdict");
     assert_eq!(clean.code, 0);
     assert_eq!(clean.stderr, "");
-    // The verdict line has to say which of the two answers this was. A line that read
-    // "findings" on a clean run would be a false red, and its mirror image a false green.
     assert!(clean.stdout.contains("check clean"), "{}", clean.stdout);
 
-    // many: a projection naming a different id drifts, and both ids reach stderr.
     let drifting: PathBuf = scratch(
         "check-drift",
         &[
@@ -142,7 +137,6 @@ fn check_reports_agreement_and_drift_without_writing() {
 /// R34, R42 — a refusing document set leaves every document exactly as it was.
 #[test]
 fn a_refusing_mint_writes_no_document_at_all() {
-    // many: one document that would mint cleanly, beside one that cannot.
     let first: String = document("## A requirement\n");
     let second: String = document(
         "## `req-x-q11c` Another\n\n### Acceptance\n\n1. `req-x-q11c.1` One.\n",
@@ -162,7 +156,6 @@ fn a_refusing_mint_writes_no_document_at_all() {
 /// projection where `--out` says relative to it.
 #[test]
 fn a_generate_writes_its_projection_under_the_invocation_directory() {
-    // many: a nested document is read, a non-`.req.md` file is not.
     let root: PathBuf = scratch(
         "generate",
         &[
@@ -189,7 +182,6 @@ fn a_generate_writes_its_projection_under_the_invocation_directory() {
 /// produced it.
 #[test]
 fn the_json_verdict_names_its_mode_and_exit_code() {
-    // one: a mint that issued one id.
     let root: PathBuf = scratch("json", &[("a.req.md", &document("## A requirement\n"))]);
     let outcome: Outcome =
         execute(&root, &invocation(Mode::Mint, None, Format::Json), instant())
@@ -201,7 +193,6 @@ fn the_json_verdict_names_its_mode_and_exit_code() {
 /// Without a registry, mint and check refuse and write nothing.
 #[test]
 fn mint_and_check_refuse_without_a_registry() {
-    // one: an unminted document, no registry.
     let text: String = document("## A requirement\n");
     let root: PathBuf = uninitialised("no-registry", &[("a.req.md", &text)]);
     let minted: Result<Outcome, Failure> =
@@ -209,7 +200,6 @@ fn mint_and_check_refuse_without_a_registry() {
     assert!(matches!(minted, Err(Failure::NoRegistry)));
     assert_eq!(std::fs::read_to_string(root.join("a.req.md")).ok(), Some(text));
     assert!(!root.join(".req").exists());
-    // many: check refuses the same way.
     let checked: Result<Outcome, Failure> = execute(
         &root,
         &invocation(Mode::Check, Some("requirements.toon"), Format::Text),
@@ -221,11 +211,9 @@ fn mint_and_check_refuse_without_a_registry() {
 /// Init creates the registry, records every declared id, and a second init is a no-op.
 #[test]
 fn init_creates_the_registry_and_is_idempotent() {
-    // zero: no documents still creates an empty registry.
     let empty: PathBuf = uninitialised("init-empty", &[]);
     execute(&empty, &invocation(Mode::Init, None, Format::Text), instant()).expect("an init");
     assert_eq!(recorded(&empty).len(), 0);
-    // many: two declared ids are recorded, and the second run records none.
     let root: PathBuf = uninitialised(
         "init",
         &[(
@@ -240,7 +228,6 @@ fn init_creates_the_registry_and_is_idempotent() {
     assert_eq!(recorded(&root), vec!["req-x-8cda", "req-x-8cda.1"]);
     let before: String =
         std::fs::read_to_string(root.join(".req/ids/req-x-8cda")).expect("a record");
-    // one: the second run.
     let second: Outcome =
         execute(&root, &invocation(Mode::Init, None, Format::Text), instant())
             .expect("an init");
@@ -254,7 +241,6 @@ fn init_creates_the_registry_and_is_idempotent() {
 /// Mint writes one record per id it issued, beside the documents.
 #[test]
 fn mint_records_every_id_it_issues() {
-    // many: a requirement and one criterion.
     let root: PathBuf = scratch(
         "mint-records",
         &[("a.req.md", &document("## A\n\n### Acceptance\n\n- One.\n"))],

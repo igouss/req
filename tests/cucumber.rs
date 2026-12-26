@@ -214,10 +214,6 @@ async fn executable_specs() {
         features.display()
     );
 
-    // `with_default_cli` is not decoration either: without it the runner parses the *test
-    // binary's* argv as its own options, so `cargo test --quiet` — which the quality gate
-    // runs — dies on an unexpected argument before a single scenario starts. The suite must
-    // answer to the feature files, not to whichever flag the runner was invoked with.
     ReqWorld::cucumber()
         .with_default_cli()
         .fail_on_skipped()

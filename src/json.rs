@@ -58,14 +58,11 @@ mod tests {
     /// R30 — the object carries the fields it was given, in the order it was given them.
     #[test]
     fn the_field_order_is_the_order_they_were_listed_in() {
-        // zero: no field at all is still an object.
         assert_eq!(object(&[]), "{}\n");
-        // one: a single field.
         assert_eq!(
             object(&[Field::Text("mode", "mint".to_owned())]),
             "{\"mode\":\"mint\"}\n"
         );
-        // many: three fields keep their order, whatever their kinds.
         assert_eq!(
             object(&[
                 Field::Text("mode", "check".to_owned()),
@@ -80,23 +77,18 @@ mod tests {
     /// break out of its string and change the shape a machine reads.
     #[test]
     fn a_string_value_is_escaped() {
-        // zero: nothing to escape.
         assert_eq!(string("plain"), "\"plain\"");
-        // one: a quote.
         assert_eq!(string("say \"hi\""), "\"say \\\"hi\\\"\"");
-        // many: a backslash, a newline and a control character.
         assert_eq!(string("a\\b\nc\u{1}"), "\"a\\\\b\\nc\\u0001\"");
     }
 
     /// An empty list is an empty array, not an absent field.
     #[test]
     fn an_empty_list_is_still_a_list() {
-        // zero: no item.
         assert_eq!(
             object(&[Field::List("minted", Vec::new())]),
             "{\"minted\":[]}\n"
         );
-        // many: two items are comma separated.
         assert_eq!(
             object(&[Field::List("minted", vec!["a".to_owned(), "b".to_owned()])]),
             "{\"minted\":[\"a\",\"b\"]}\n"

@@ -127,14 +127,11 @@ mod tests {
     /// included, and nothing else.
     #[test]
     fn the_default_set_is_every_req_md_below_the_invocation_directory() {
-        // zero: a directory holding no requirements document.
         assert_eq!(names(&scratch("zero", &["notes.md"])), Vec::<String>::new());
-        // one: a single document at the top.
         assert_eq!(
             names(&scratch("one", &["a.req.md", "notes.md"])),
             vec!["a.req.md".to_owned()]
         );
-        // many: a nested one counts, and a hidden directory does not.
         assert_eq!(
             names(&scratch(
                 "many",
@@ -147,7 +144,6 @@ mod tests {
     /// R6 — there is no upward search: a walk from a subdirectory sees only what is below it.
     #[test]
     fn the_walk_never_leaves_the_directory_it_started_in() {
-        // one: the document above the starting point is invisible.
         let root: PathBuf = scratch("upward", &["a.req.md", "sub/b.req.md"]);
         assert_eq!(names(&root.join("sub")), vec!["b.req.md".to_owned()]);
     }
@@ -155,15 +151,12 @@ mod tests {
     /// R20 — a glob decides what a run acts on, and an absent glob selects everything.
     #[test]
     fn a_glob_narrows_the_set_and_its_absence_selects_all_of_it() {
-        // zero: no glob selects every document.
         let all: Selection = Selection::new(None).expect("a selection");
         assert!(all.matches(Path::new("a.req.md")));
         assert!(all.matches(Path::new("sub/b.req.md")));
-        // one: an exact name selects exactly it.
         let one: Selection = Selection::new(Some("a.req.md")).expect("a selection");
         assert!(one.matches(Path::new("a.req.md")));
         assert!(!one.matches(Path::new("b.req.md")));
-        // many: a pattern selects a directory's worth.
         let many: Selection = Selection::new(Some("fixtures/*.req.md")).expect("a selection");
         assert!(many.matches(Path::new("fixtures/order-intake.req.md")));
         assert!(!many.matches(Path::new("order-intake.req.md")));

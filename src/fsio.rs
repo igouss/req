@@ -112,10 +112,8 @@ mod tests {
     /// failed. There is no half-read set.
     #[test]
     fn a_read_takes_every_named_document_or_none() {
-        // zero: nothing to read.
         let root: PathBuf = scratch("read");
         assert_eq!(read_all(&root, &[]).map(|it: Vec<_>| it.len()).ok(), Some(0));
-        // one: a document that is there.
         std::fs::write(root.join("a.req.md"), "one").expect("a file");
         assert_eq!(
             read_all(&root, &[PathBuf::from("a.req.md")])
@@ -123,7 +121,6 @@ mod tests {
                 .ok(),
             Some(1)
         );
-        // many: one that is there beside one that is not.
         assert!(read_all(
             &root,
             &[PathBuf::from("a.req.md"), PathBuf::from("missing.req.md")]
@@ -134,7 +131,6 @@ mod tests {
     /// R34 — a write goes through a temporary and leaves nothing behind.
     #[test]
     fn a_write_replaces_the_file_and_leaves_no_temporary() {
-        // one: a single file, written twice.
         let root: PathBuf = scratch("write");
         let target: PathBuf = root.join("a.req.md");
         write(&target, b"first").expect("a write");
@@ -154,14 +150,12 @@ mod tests {
     /// R34 — every document of a plan is written, and each one lands whole.
     #[test]
     fn every_document_of_a_plan_is_written() {
-        // zero: an empty plan touches nothing.
         let root: PathBuf = scratch("write-all");
         write_all(&root, &[]).expect("an empty plan");
         assert_eq!(
             std::fs::read_dir(&root).expect("a listing").count(),
             0
         );
-        // many: two documents, both present afterwards.
         write_all(
             &root,
             &[
@@ -184,15 +178,12 @@ mod tests {
     /// was still pending.
     #[test]
     fn the_registry_is_its_records_and_nothing_else() {
-        // zero: no registry directory at all.
         let root: PathBuf = scratch("registry");
         assert_eq!(read_registry(&root).ok(), Some(None));
-        // one: a dotfile alone is an empty registry.
         let registry: PathBuf = root.join(REGISTRY);
         std::fs::create_dir_all(&registry).expect("the registry");
         std::fs::write(registry.join(".gitkeep"), "").expect("a dotfile");
         assert_eq!(read_registry(&root).ok(), Some(Some(Vec::new())));
-        // many: two records beside a pending write, in name order.
         std::fs::write(registry.join("req-x-q11c"), "id: req-x-q11c\n").expect("a record");
         std::fs::write(registry.join("req-x-8cda"), "id: req-x-8cda\n").expect("a record");
         std::fs::write(registry.join("req-x-zzzz.req-pending"), "half").expect("a pending write");

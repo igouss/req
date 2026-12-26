@@ -127,7 +127,6 @@ mod tests {
     /// glance rather than inferred from a listing of things that did not change.
     #[test]
     fn a_run_that_minted_nothing_lists_nothing() {
-        // zero: the empty plan.
         let listing: String = minted(&MintPlan::default());
         assert!(listing.contains("0 ids in 0 documents"), "{listing}");
         assert!(!listing.contains('`'), "{listing}");
@@ -136,11 +135,8 @@ mod tests {
     /// A verdict line counts in words a reader can trust: one document is never "1 documents".
     #[test]
     fn a_count_is_worded_for_its_number() {
-        // zero: the plural.
         assert_eq!(plural(0, "id"), "0 ids");
-        // one: the singular.
         assert_eq!(plural(1, "id"), "1 id");
-        // many: the plural again.
         assert_eq!(plural(2, "id"), "2 ids");
     }
 
@@ -148,7 +144,6 @@ mod tests {
     /// running a second command.
     #[test]
     fn a_diff_names_the_line_that_moved_on_both_sides() {
-        // one: a single differing row.
         let rendered: String = diff(
             b"format: 2\n  req-x-8cda.9,req-x-8cda\n",
             b"format: 2\n  req-x-8cda.1,req-x-8cda\n",
@@ -162,7 +157,6 @@ mod tests {
     /// R30 — a verdict line always names the file the run was about.
     #[test]
     fn every_verdict_line_names_its_file() {
-        // many: the three lines a projecting mode can print.
         let out: &Path = Path::new("requirements.toon");
         assert!(generated(out, 1).contains("requirements.toon"));
         assert!(agrees(out).contains("requirements.toon"));
@@ -172,7 +166,6 @@ mod tests {
     /// R30 — a clean outcome says nothing on stderr, because stderr is where findings live.
     #[test]
     fn a_clean_outcome_leaves_stderr_empty() {
-        // one: any clean verdict.
         let outcome: Outcome = Outcome::clean("req: clean\n".to_owned());
         assert_eq!(outcome.stderr, "");
         assert_eq!(outcome.code, 0);
