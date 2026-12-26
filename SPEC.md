@@ -81,12 +81,9 @@ must parse it and produce `fixtures/requirements.toon` byte-for-byte.
 - **A requirement** is an `##` heading. Its first inline element is a code span holding its id;
   a heading whose first element is not a code span is **unminted** and `mint` assigns one.
 - **Attributes** are `key: value` lines immediately under the heading. Closed set:
-  - `kind:` — `requirement` (default), `invariant`, `property`, or `decision`.
   - `verification:` — `test` (default) or `exempt`.
   - `verification-reason:` — **required and non-empty** when `verification: exempt`; forbidden
     otherwise.
-  - `claim:` — `none` (default), `benchmark`, `slo`, `statistical`, `bounded_model`, `proof`, or
-    `invariant`.
 - **Prose** between the attributes and `### Acceptance` is elaboration. It is never projected.
 - **A statement** is what a requirement or a criterion says: the plain text of the `##`
   heading, or of the acceptance item, after its id. Plain text is the text runs with the
@@ -122,10 +119,10 @@ Use the `hashid` crate at `../hashid` (already built; read its README and featur
 TOON. `fixtures/requirements.toon` is normative.
 
 ```
-format: 3
-requirements[2]{id,kind,verification,claim,digest}:
-  req-order-8cda,requirement,test,none,f57d4fa9a8eed582
-  req-order-q11c,requirement,exempt,none,7a146bf033bbecf5
+format: 2
+requirements[2]{id,verification,digest}:
+  req-order-8cda,test,f57d4fa9a8eed582
+  req-order-q11c,exempt,7a146bf033bbecf5
 criteria[2]{id,requirement,digest}:
   req-order-8cda.1,req-order-8cda,f4d0fbd0769c0b12
   req-order-8cda.2,req-order-8cda,3cae1a23af45c57c
@@ -133,8 +130,8 @@ criteria_exempt[1]{id,requirement,digest,reason}:
   req-order-q11c.1,req-order-q11c,70d93a7b2e1b310a,"asserted by the quarterly retention audit; no test can wait seven years"
 ```
 
-- `format: 3` is the first line. A consumer reading an unrecognised value must refuse.
-  Format 2 omitted `kind` and `claim`; Format 1 also omitted `digest`.
+- `format: 2` is the first line. A consumer reading an unrecognised value must refuse.
+  Format 1 was the same three tables with no `digest` column.
 - **`digest` is the fingerprint of the row's statement.** Collapse every run of whitespace in
   the statement to one space, trim both ends, take SHA-256 of the UTF-8 bytes, and write the
   first eight bytes as sixteen lowercase hex characters. A reworded statement moves its own
@@ -234,13 +231,9 @@ Addressable, because this document is the thing it is specifying.
   `req.acc.refuse.ordered_acceptance_list` · `req.acc.refuse.exempt_without_reason` ·
   `req.acc.refuse.dot_in_prefix` — each exit 2 naming the offending construct and its location.
 
-Testing: `features/*.feature` (cucumber 0.21) from one `#[tokio::test]` with `.fail_on_skipped()`,
-plus external behavioral and property tests under `tests/` using whichever testing approach fits
-each invariant (no forced colocated unit-test or `zero/one/many` label format).
-
-**Tag every scenario with the acceptance id it covers** (`@req.acc.mint.refuses_to_overwrite`).
-That tag is the citation `../binding-contract` reads. Writing this spec without them would
-reproduce the defect the tool exists to remove.
+End-to-end shell behaviour is verified by native in-process Rust integration tests (`tests/shell.rs`)
+against fixed fixtures (`tests/fixtures/`), alongside domain property and API tests in
+`req-core/tests/`.
 
 ## NON-GOALS — measured and rejected, or deliberately deferred
 

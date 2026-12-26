@@ -24,6 +24,7 @@ pub struct Outcome {
 
 impl Outcome {
     /// A clean run that says `verdict`.
+    #[must_use]
     pub fn clean(verdict: String) -> Self {
         Self {
             stdout: verdict,
@@ -46,6 +47,7 @@ fn plural(count: usize, singular: &str) -> String {
 ///
 /// A run that issued nothing lists nothing — in particular it never echoes an id that was
 /// already there, which is what makes "this changed nothing" readable at a glance.
+#[must_use]
 pub fn minted(plan: &MintPlan) -> String {
     let listing: Vec<String> = plan
         .documents()
@@ -68,6 +70,7 @@ pub fn minted(plan: &MintPlan) -> String {
 }
 
 /// What an init did: whether it created the registry, and every id it recorded.
+#[must_use]
 pub fn initialised(registry: &str, created: bool, recorded: &[String]) -> String {
     let listing: String = recorded
         .iter()
@@ -82,6 +85,7 @@ pub fn initialised(registry: &str, created: bool, recorded: &[String]) -> String
 }
 
 /// What a generate wrote.
+#[must_use]
 pub fn generated(out: &Path, documents: usize) -> String {
     format!(
         "req: generate — {} projected to {}\n",
@@ -91,11 +95,13 @@ pub fn generated(out: &Path, documents: usize) -> String {
 }
 
 /// A check that agrees.
+#[must_use]
 pub fn agrees(out: &Path) -> String {
     format!("req: check clean — {} is the projection\n", out.display())
 }
 
 /// A check that does not.
+#[must_use]
 pub fn drifted(out: &Path) -> String {
     format!(
         "req: check findings — {} is not the projection\n",
@@ -107,6 +113,7 @@ pub fn drifted(out: &Path) -> String {
 ///
 /// Drift is decided in the domain, as byte inequality. How the difference *looks* is
 /// presentation, which is why the diff lives out here.
+#[must_use]
 pub fn diff(committed: &[u8], generated: &[u8], out: &Path) -> String {
     let left: std::borrow::Cow<'_, str> = String::from_utf8_lossy(committed);
     let right: std::borrow::Cow<'_, str> = String::from_utf8_lossy(generated);

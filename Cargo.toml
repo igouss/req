@@ -10,14 +10,18 @@ keywords = ["requirements", "traceability", "acceptance-criteria", "toon"]
 categories = ["development-tools"]
 readme = "README.md"
 
-# The imperative shell: argv, file reads, in-place edits, writes, exit codes. The one crate
-# allowed to name every other role, which is why the wiring lives here and nowhere else.
-[package.metadata.hex-arch]
-role = "composition-root"
-
+# The imperative shell: argv, file reads, in-place edits, writes, exit codes.
 [package.metadata.arch]
 role = "entry"
 contexts = ["req"]
+
+[lib]
+name = "req"
+path = "src/lib.rs"
+
+[[bin]]
+name = "req"
+path = "src/main.rs"
 
 [workspace]
 members = ["req-core"]
@@ -69,15 +73,8 @@ similar = "2"
 # in reach of the domain.
 
 [dev-dependencies]
-# Executable specs: cucumber parses `features/*.feature` and runs the step definitions in
-# `tests/cucumber.rs`, driven from one ordinary `#[tokio::test]` (no `harness = false`) so
-# `cargo nextest` can list and run it natively.
-# Explicit versions because this workspace does not inherit from a parent.
-cucumber = "0.21"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-# The step definitions assert that a minted heading carries an *id*, not that it carries
-# some backticked text. Only `hashid` can decide that, and reimplementing the grammar in a
-# test would let the test agree with a wrong implementation.
+tempfile = "3"
+# Integration tests assert that a minted heading carries an *id*, not merely backticked text.
 hashid = { workspace = true }
 
 [lints]

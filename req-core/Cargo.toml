@@ -8,12 +8,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/igouss/req"
 publish = false
 
-# The functional core. No clock, no disk, no network, no global state — `effect-audit
-# --strict --require-domain` audits this crate specifically, and it is the reason the
-# workspace is split in two rather than shipping as one binary crate.
-[package.metadata.hex-arch]
-role = "domain"
-
+# The functional core. No clock, no disk, no network, no global state.
 [package.metadata.arch]
 role = "domain"
 context = "req"
