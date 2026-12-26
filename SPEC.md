@@ -234,9 +234,9 @@ Addressable, because this document is the thing it is specifying.
   `req.acc.refuse.ordered_acceptance_list` · `req.acc.refuse.exempt_without_reason` ·
   `req.acc.refuse.dot_in_prefix` — each exit 2 naming the offending construct and its location.
 
-Testing per house convention: `features/*.feature` (cucumber 0.21) from one `#[tokio::test]`
-with `.fail_on_skipped()`; colocated unit tests at cyclomatic complexity 1 with
-zero/one/many cases labelled `// zero:` `// one:` `// many:`.
+Testing: `features/*.feature` (cucumber 0.21) from one `#[tokio::test]` with `.fail_on_skipped()`,
+plus external behavioral and property tests under `tests/` using whichever testing approach fits
+each invariant (no forced colocated unit-test or `zero/one/many` label format).
 
 **Tag every scenario with the acceptance id it covers** (`@req.acc.mint.refuses_to_overwrite`).
 That tag is the citation `../binding-contract` reads. Writing this spec without them would

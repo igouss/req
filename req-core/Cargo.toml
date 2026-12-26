@@ -18,7 +18,6 @@ role = "domain"
 role = "domain"
 context = "req"
 no_std = false
-max_pub_items = 30
 
 [dependencies]
 hashid = { workspace = true }
