@@ -24,6 +24,7 @@ pub enum Mode {
 
 impl Mode {
     /// The word the operator typed, and the word the verdict carries back.
+    #[must_use]
     pub fn word(self) -> &'static str {
         match self {
             Self::Init => "init",
@@ -213,6 +214,7 @@ pub fn parse(arguments: &[String]) -> Result<Invocation, UsageError> {
 }
 
 /// Did the operator ask for the help text rather than a run?
+#[must_use]
 pub fn asks_for_help(arguments: &[String]) -> bool {
     arguments
         .iter()

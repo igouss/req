@@ -15,6 +15,14 @@ readme = "README.md"
 role = "entry"
 contexts = ["req"]
 
+[lib]
+name = "req"
+path = "src/lib.rs"
+
+[[bin]]
+name = "req"
+path = "src/main.rs"
+
 [workspace]
 members = ["req-core"]
 # Plain `cargo test` / `cargo clippy` at the root must gate BOTH crates. Without this cargo

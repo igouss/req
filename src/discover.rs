@@ -98,20 +98,11 @@ mod tests {
     use super::{default_set, Selection};
     use std::path::{Path, PathBuf};
 
-    /// A scratch directory of this test's own, holding `files`.
-    fn scratch(name: &str, files: &[&str]) -> PathBuf {
-        let root: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join("discover")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&root);
-        for file in files {
-            let path: PathBuf = root.join(file);
-            std::fs::create_dir_all(path.parent().expect("a parent")).expect("a directory");
-            std::fs::write(&path, "text").expect("a file");
-        }
-        std::fs::create_dir_all(&root).expect("the root");
-        root
+    /// Fixed fixture directory under `tests/fixtures/`.
+    fn fixture(rel: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(rel)
     }
 
     /// The default set under `root`, as strings.
@@ -127,16 +118,13 @@ mod tests {
     /// included, and nothing else.
     #[test]
     fn the_default_set_is_every_req_md_below_the_invocation_directory() {
-        assert_eq!(names(&scratch("zero", &["notes.md"])), Vec::<String>::new());
+        assert_eq!(names(&fixture("empty_notes")), Vec::<String>::new());
         assert_eq!(
-            names(&scratch("one", &["a.req.md", "notes.md"])),
+            names(&fixture("discover/one")),
             vec!["a.req.md".to_owned()]
         );
         assert_eq!(
-            names(&scratch(
-                "many",
-                &["a.req.md", "sub/b.req.md", ".cache/c.req.md"]
-            )),
+            names(&fixture("discover/many")),
             vec!["a.req.md".to_owned(), "sub/b.req.md".to_owned()]
         );
     }
@@ -144,8 +132,10 @@ mod tests {
     /// R6 — there is no upward search: a walk from a subdirectory sees only what is below it.
     #[test]
     fn the_walk_never_leaves_the_directory_it_started_in() {
-        let root: PathBuf = scratch("upward", &["a.req.md", "sub/b.req.md"]);
-        assert_eq!(names(&root.join("sub")), vec!["b.req.md".to_owned()]);
+        assert_eq!(
+            names(&fixture("discover/many/sub")),
+            vec!["b.req.md".to_owned()]
+        );
     }
 
     /// R20 — a glob decides what a run acts on, and an absent glob selects everything.

@@ -94,27 +94,23 @@ mod tests {
         reason = "test code — a terse panic on a broken invariant beats Result plumbing"
     )]
 
-    use super::{read_all, read_registry, write, write_all, REGISTRY};
+    use super::{read_all, read_registry, write, write_all};
     use std::path::{Path, PathBuf};
+    use tempfile::TempDir;
 
-    /// A scratch directory of this test's own.
-    fn scratch(name: &str) -> PathBuf {
-        let root: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join("fsio")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).expect("the root");
-        root
+    /// Fixed fixture directory under `tests/fixtures/`.
+    fn fixture(rel: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(rel)
     }
 
     /// R30 — a read is a read of every named document, or it is an error naming the one that
     /// failed. There is no half-read set.
     #[test]
     fn a_read_takes_every_named_document_or_none() {
-        let root: PathBuf = scratch("read");
+        let root: PathBuf = fixture("discover/one");
         assert_eq!(read_all(&root, &[]).map(|it: Vec<_>| it.len()).ok(), Some(0));
-        std::fs::write(root.join("a.req.md"), "one").expect("a file");
         assert_eq!(
             read_all(&root, &[PathBuf::from("a.req.md")])
                 .map(|it: Vec<(PathBuf, String)>| it.len())
@@ -131,13 +127,13 @@ mod tests {
     /// R34 — a write goes through a temporary and leaves nothing behind.
     #[test]
     fn a_write_replaces_the_file_and_leaves_no_temporary() {
-        let root: PathBuf = scratch("write");
-        let target: PathBuf = root.join("a.req.md");
+        let dir: TempDir = TempDir::new().expect("a tempdir");
+        let target: PathBuf = dir.path().join("a.req.md");
         write(&target, b"first").expect("a write");
         assert_eq!(std::fs::read_to_string(&target).ok(), Some("first".to_owned()));
         write(&target, b"second").expect("a second write");
         assert_eq!(std::fs::read_to_string(&target).ok(), Some("second".to_owned()));
-        let leftovers: usize = std::fs::read_dir(&root)
+        let leftovers: usize = std::fs::read_dir(dir.path())
             .expect("a listing")
             .filter_map(Result::ok)
             .filter(|entry: &std::fs::DirEntry| {
@@ -150,14 +146,14 @@ mod tests {
     /// R34 — every document of a plan is written, and each one lands whole.
     #[test]
     fn every_document_of_a_plan_is_written() {
-        let root: PathBuf = scratch("write-all");
-        write_all(&root, &[]).expect("an empty plan");
+        let dir: TempDir = TempDir::new().expect("a tempdir");
+        write_all(dir.path(), &[]).expect("an empty plan");
         assert_eq!(
-            std::fs::read_dir(&root).expect("a listing").count(),
+            std::fs::read_dir(dir.path()).expect("a listing").count(),
             0
         );
         write_all(
-            &root,
+            dir.path(),
             &[
                 (PathBuf::from("a.req.md"), "first".to_owned()),
                 (PathBuf::from("b.req.md"), "second".to_owned()),
@@ -165,11 +161,11 @@ mod tests {
         )
         .expect("a plan");
         assert_eq!(
-            std::fs::read_to_string(root.join("a.req.md")).ok(),
+            std::fs::read_to_string(dir.path().join("a.req.md")).ok(),
             Some("first".to_owned())
         );
         assert_eq!(
-            std::fs::read_to_string(root.join("b.req.md")).ok(),
+            std::fs::read_to_string(dir.path().join("b.req.md")).ok(),
             Some("second".to_owned())
         );
     }
@@ -178,16 +174,12 @@ mod tests {
     /// was still pending.
     #[test]
     fn the_registry_is_its_records_and_nothing_else() {
-        let root: PathBuf = scratch("registry");
-        assert_eq!(read_registry(&root).ok(), Some(None));
-        let registry: PathBuf = root.join(REGISTRY);
-        std::fs::create_dir_all(&registry).expect("the registry");
-        std::fs::write(registry.join(".gitkeep"), "").expect("a dotfile");
-        assert_eq!(read_registry(&root).ok(), Some(Some(Vec::new())));
-        std::fs::write(registry.join("req-x-q11c"), "id: req-x-q11c\n").expect("a record");
-        std::fs::write(registry.join("req-x-8cda"), "id: req-x-8cda\n").expect("a record");
-        std::fs::write(registry.join("req-x-zzzz.req-pending"), "half").expect("a pending write");
-        let names: Vec<String> = read_registry(&root)
+        assert_eq!(read_registry(&fixture("empty_notes")).ok(), Some(None));
+        assert_eq!(
+            read_registry(&fixture("fsio/empty_registry")).ok(),
+            Some(Some(Vec::new()))
+        );
+        let names: Vec<String> = read_registry(&fixture("fsio/populated_registry"))
             .expect("a listing")
             .unwrap_or_default()
             .into_iter()
