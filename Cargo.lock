@@ -205,7 +205,7 @@ checksum = "0cc23270f6e1808e30a928bdc84dea0b9b4136a8bc82338574f23baf47bbd280"
 [[package]]
 name = "hashid"
 version = "0.1.0"
-source = "git+https://github.com/igouss/hashid#7d6def208a8d647575fb07254746eb63800c048b"
+source = "git+https://github.com/igouss/hashid#372069ddc5b7848c394a4655e2884169a1a25ee9"
 dependencies = [
  "chrono",
  "sha2",

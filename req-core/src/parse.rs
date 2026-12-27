@@ -225,7 +225,9 @@ pub(crate) fn document(source: &SourceDoc) -> Result<Document, ReqError> {
         .iter()
         .find_map(|node: &Node| match *node {
             Node::Frontmatter(ref frontmatter) => Some(frontmatter.clone()),
-            _ => None,
+            Node::Heading { .. } | Node::ListStart { .. } | Node::ListEnd | Node::Item { .. } => {
+                None
+            }
         })
         .unwrap_or_default();
     let prefix: Prefix = crate::frontmatter::prefix_of(&body, path)?;

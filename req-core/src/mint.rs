@@ -164,7 +164,7 @@ fn mint_requirement(
     seed: MintSeed,
     live: &mut BTreeSet<Id>,
 ) -> Result<Id, ReqError> {
-    let request: Request<'_> = Request::new(requirement.title())
+    let request: Request<'_> = Request::from_nanos(requirement.title(), 0)
         .at(seed.instant())?
         .with_population(live.len());
     let id: Id = minter.mint(&request, |candidate: &Id| -> Result<bool, StoreError> {

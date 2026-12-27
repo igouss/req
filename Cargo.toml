@@ -10,10 +10,8 @@ keywords = ["requirements", "traceability", "acceptance-criteria", "toon"]
 categories = ["development-tools"]
 readme = "README.md"
 
-# The imperative shell: argv, file reads, in-place edits, writes, exit codes.
 [package.metadata.arch]
 role = "entry"
-contexts = ["req"]
 
 [lib]
 name = "req"
@@ -25,56 +23,23 @@ path = "src/main.rs"
 
 [workspace]
 members = ["req-core"]
-# Plain `cargo test` / `cargo clippy` at the root must gate BOTH crates. Without this cargo
-# defaults to the root package alone and req-core's unit tests would silently not run —
-# a false green of exactly the kind this tool exists to remove.
 default-members = [".", "req-core"]
 
 [workspace.dependencies]
-# The id crate, from its public repository; an id is not recomputable
-# from its text, so this is the one component that must not be reimplemented.
 hashid = { version = "0.1.0", git = "https://github.com/igouss/hashid" }
-
-# Markdown parsing. Spike A1 confirmed `into_offset_iter` yields byte ranges precise enough
-# to splice an id into a heading or a list item without re-serialising the document, which
-# is what "an existing id stays byte-identical" requires.
 pulldown-cmark = { version = "0.13", default-features = false }
-
-# `IdRequest` is seeded with a `DateTime<Utc>`. The domain names the TYPE; only the shell is
-# allowed to call `Utc::now()`, which is why the "clock" feature is not enabled for req-core.
 chrono = { version = "0.4", default-features = false, features = ["std"] }
-
 thiserror = "2"
-
-# The statement digest. SHA-256 because a consumer in any language can recompute it from the
-# rule in SPEC.md; already in the build through `hashid`, so it adds no new crate.
 sha2 = "0.11"
 
 [dependencies]
 req-core = { path = "req-core" }
 chrono = { workspace = true, features = ["clock"] }
-
-# Glob matching for the invocation's optional pattern. Shell only: which files an invocation
-# looks at is a boundary decision, and `req-core` must never learn that paths exist.
 glob = "0.3"
-
-# The unified diff `check` prints when the committed projection has drifted. Drift is decided
-# in the domain (byte inequality); rendering the difference is presentation, so this stays out
-# of `req-core`.
 similar = "2"
-
-# NOTE: no TOON crate. Spike A2 measured both candidates against fixtures/requirements.toon:
-# `serde_toon_format` drops the quotes on `reason` (minimal quoting, where the SPEC demands
-# positional), and `toon` sorts keys alphabetically, which moves `format: 1` off the first
-# line and reorders fields within a row. A ~25-line emitter reproduces the fixture exactly.
-#
-# NOTE: no serde. The `--format json` verdict is three fixed fields in a fixed order written
-# by `src/json.rs`; a derive macro would buy nothing and would put a serialisation vocabulary
-# in reach of the domain.
 
 [dev-dependencies]
 tempfile = "3"
-# Integration tests assert that a minted heading carries an *id*, not merely backticked text.
 hashid = { workspace = true }
 
 [lints]
@@ -88,3 +53,12 @@ missing_docs = "deny"
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "warn"
 expect_used = "warn"
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+struct_excessive_bools = "deny"
+fn_params_excessive_bools = "deny"
+bool_to_int_with_if = "deny"
+allow_attributes_without_reason = "deny"
+disallowed_types = "deny"
+disallowed_methods = "deny"
+disallowed_macros = "deny"

@@ -1,0 +1,16 @@
+max-struct-bools = 1
+max-fn-params-bools = 1
+
+disallowed-types = [
+    { path = "std::process::Command", reason = "req-core is a pure domain crate with no process spawning." },
+    { path = "std::fs::File", reason = "req-core is a pure domain crate with no filesystem access." },
+]
+
+disallowed-methods = [
+    { path = "std::time::SystemTime::now", reason = "req-core is a pure domain crate; receive instants via MintSeed." },
+    { path = "std::time::Instant::now", reason = "req-core is a pure domain crate; do not read clocks." },
+    { path = "chrono::Utc::now", allow-invalid = true, reason = "req-core is a pure domain crate; receive instants via MintSeed." },
+    { path = "chrono::Local::now", allow-invalid = true, reason = "req-core is a pure domain crate; receive instants via MintSeed." },
+    { path = "hashid::Request::new", allow-invalid = true, reason = "hashid::Request::new reads the system clock; pass an explicit timestamp." },
+    { path = "std::env::temp_dir", reason = "req-core is a pure domain crate with no host filesystem access." },
+]

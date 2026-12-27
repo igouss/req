@@ -1,0 +1,14 @@
+max-struct-bools = 1
+max-fn-params-bools = 1
+
+disallowed-types = [
+    { path = "std::process::Command", reason = "Exercise the public library API in-process instead of spawning CLI subprocesses." },
+]
+
+disallowed-methods = [
+    { path = "std::time::SystemTime::now", reason = "Pass instants explicitly at the CLI entrypoint." },
+    { path = "std::time::Instant::now", reason = "Keep execution deterministic; do not read monotonic clocks." },
+    { path = "chrono::Local::now", allow-invalid = true, reason = "Use explicit UTC instants injected from main()." },
+    { path = "std::env::temp_dir", reason = "Use tempfile::TempDir or committed fixtures instead of raw PID/temp paths." },
+    { path = "hashid::Request::new", allow-invalid = true, reason = "Construct hashid::Request with an explicit timestamp instead of reading the system clock." },
+]

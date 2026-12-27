@@ -211,7 +211,15 @@ pub(crate) fn outline(source: &str) -> Vec<Node> {
             Event::SoftBreak | Event::HardBreak => {
                 absorb(&mut collecting, range.start, None, " ");
             }
-            _ => {}
+            Event::Start(_)
+            | Event::End(_)
+            | Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_)
+            | Event::FootnoteReference(_)
+            | Event::Rule
+            | Event::TaskListMarker(_) => {}
         }
     }
     nodes

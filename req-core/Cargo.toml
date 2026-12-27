@@ -8,19 +8,15 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/igouss/req"
 publish = false
 
-# The functional core. No clock, no disk, no network, no global state.
 [package.metadata.arch]
 role = "domain"
 context = "req"
-no_std = false
 
 [dependencies]
 hashid = { workspace = true }
 pulldown-cmark = { workspace = true }
-# The type only. `Utc::now()` belongs to the shell, so the "clock" feature is not enabled here.
 chrono = { workspace = true }
 thiserror = { workspace = true }
-# Pure arithmetic over bytes: the digest of a statement is a function of its text alone.
 sha2 = { workspace = true }
 
 [dev-dependencies]
